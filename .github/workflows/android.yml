@@ -29,6 +29,18 @@ jobs:
           mkdir -p /tmp/karfarma-source
           unzip -q Karfarma-MBI-Source-v1.0.0.zip -d /tmp/karfarma-source
           cp -R /tmp/karfarma-source/Karfarma-MBI/. .
+          
+      - name: Fix JVM target
+        run: |
+          python3 -c 'from pathlib import Path; p=Path("app/build.gradle.kts"); s=p.read_text(); s=s.replace("    buildFeatures { compose = true }", """    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+    kotlinOptions {
+        jvmTarget = "17"
+    }
+    buildFeatures { compose = true }"""); p.write_text(s)'
+
 
       - name: Verify source
         run: |
