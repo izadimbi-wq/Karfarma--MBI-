@@ -1,3 +1,4 @@
+
 name: Android Debug APK
 
 on:
@@ -11,7 +12,7 @@ permissions:
 
 jobs:
   build:
-    name: Build Karfarma MBI APK
+    name: Build Karfama MBI
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
@@ -25,70 +26,47 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Gradle 8.9
+      - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
-      - name: Extract Android source
+      - name: Extract source
         shell: bash
         run: |
           set -euo pipefail
 
-          test -f Karfarma-MBI-Source-v1.0.0.zip
+          unzip -q Karfarma-MBI-Source-v1.0.0.zip \
+            -d /tmp/karfarma-source
 
-          mkdir -p /tmp/karfarma-source
-          unzip -q Karfarma-MBI-Source-v1.0.0.zip -d /tmp/karfarma-source
+          SOURCE_DIR=$(find /tmp/karfarma-source \
+            -name settings.gradle.kts -printf '%h\n' | head -n 1)
 
-          SOURCE_DIR="$(find /tmp/karfarma-source -name settings.gradle.kts -printf '%h\n' | head -n 1)"
-
-          if [ -z "$SOURCE_DIR" ]; then
-            echo "settings.gradle.kts not found in source ZIP"
-            exit 1
-          fi
-
+          test -n "$SOURCE_DIR"
           cp -a "$SOURCE_DIR/." .
 
-      - name: Install Karfarma branding
+      - name: Install branding
         shell: bash
         run: |
           set -euo pipefail
-
-          test -f Karfarma-MBI-Branding-v1.0.0.zip
-
-          mkdir -p /tmp/karfarma-branding
-          unzip -q Karfarma-MBI-Branding-v1.0.0.zip -d /tmp/karfarma-branding
 
           RES="app/src/main/res"
           mkdir -p "$RES"
 
-          # Install launcher icons
+          test -s brand/ic_launcher.png
+          test -s brand/karfarma_logo.png
+
           for DENSITY in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
-            ICON="$(find /tmp/karfarma-branding -type f \
-              -path "*/mipmap-${DENSITY}/ic_launcher.png" | head -n 1)"
-
-            if [ -z "$ICON" ]; then
-              echo "Launcher icon missing for ${DENSITY}"
-              exit 1
-            fi
-
-            mkdir -p "$RES/mipmap-${DENSITY}"
-            cp "$ICON" "$RES/mipmap-${DENSITY}/ic_launcher.png"
+            mkdir -p "$RES/mipmap-$DENSITY"
+            cp brand/ic_launcher.png \
+              "$RES/mipmap-$DENSITY/ic_launcher.png"
           done
 
-          # Install in-app logo
-          LOGO="$(find /tmp/karfarma-branding -type f \
-            -name karfarma_logo.png | head -n 1)"
-
-          if [ -z "$LOGO" ]; then
-            echo "karfarma_logo.png not found"
-            exit 1
-          fi
-
           mkdir -p "$RES/drawable-nodpi"
-          cp "$LOGO" "$RES/drawable-nodpi/karfarma_logo.png"
+          cp brand/karfarma_logo.png \
+            "$RES/drawable-nodpi/karfarma_logo.png"
 
-      - name: Configure Android manifest
+      - name: Configure application icon
         shell: bash
         run: |
           set -euo pipefail
@@ -97,114 +75,34 @@ jobs:
           from pathlib import Path
           import re
 
-          path = Path("app/src/main/AndroidManifest.xml")
+          p = Path("app/src/main/AndroidManifest.xml")
+          s = p.read_text(encoding="utf-8")
 
-          if not path.exists():
-              raise SystemExit("AndroidManifest.xml not found")
+          m = re.search(r"<application\b[^>]*>", s, re.S)
+          if not m:
+              raise SystemExit("Application tag not found")
 
-          content = path.read_text(encoding="utf-8")
+          tag = m.group(0)
 
-          match = re.search(r"<application\b[^>]*>", content, re.S)
-          if not match:
-              raise SystemExit("application tag not found in manifest")
-
-          tag = match.group(0)
-
-          attributes = {
+          attrs = {
               "android:icon": "@mipmap/ic_launcher",
               "android:roundIcon": "@mipmap/ic_launcher",
-              "android:label": "کارفرما Mbi",
-              "android:supportsRtl": "true",
+              "android:label": "Karfama MBI",
+              "android:supportsRtl": "true"
           }
 
-          for name, value in attributes.items():
-              pattern = rf'\s+{re.escape(name)}\s*=\s*"[^"]*"'
-              replacement = f' {name}="{value}"'
+          for key, value in attrs.items():
+              pattern = rf'\s+{re.escape(key)}="[^"]*"'
+              tag = re.sub(pattern, "", tag)
+              tag = tag[:-1] + f' {key}="{value}">'
 
-              if re.search(pattern, tag):
-                  tag = re.sub(pattern, replacement, tag)
-              else:
-                  tag = tag[:-1] + replacement + ">"
-
-          content = content[:match.start()] + tag + content[match.end():]
-          path.write_text(content, encoding="utf-8")
-          PY
-
-      - name: Add logo to MainActivity
-        shell: bash
-        run: |
-          set -euo pipefail
-
-          python3 - <<'PY'
-          from pathlib import Path
-          import re
-
-          root = Path("app/src/main")
-          files = list(root.rglob("*.kt"))
-
-          target = None
-          for file in files:
-              source = file.read_text(encoding="utf-8")
-              if re.search(r'Text\s*\(\s*(?:text\s*=\s*)?"کارفرما Mbi"', source):
-                  target = file
-                  break
-
-          if target is None:
-              raise SystemExit(
-                  'Could not find Text("کارفرما Mbi") in Kotlin source. '
-                  'Logo insertion stopped to avoid modifying the wrong screen.'
-              )
-
-          source = target.read_text(encoding="utf-8")
-
-          old = re.compile(
-              r'Text\s*\(\s*(?:text\s*=\s*)?"کارفرما Mbi"\s*\)'
+          p.write_text(
+              s[:m.start()] + tag + s[m.end():],
+              encoding="utf-8"
           )
-
-          new = '''Row(
-              verticalAlignment = Alignment.CenterVertically
-          ) {
-              Image(
-                  painter = painterResource(R.drawable.karfarma_logo),
-                  contentDescription = "لوگوی کارفرما Mbi",
-                  modifier = Modifier
-                      .size(44.dp)
-                      .clip(RoundedCornerShape(10.dp)),
-                  contentScale = ContentScale.Crop
-              )
-              Spacer(Modifier.width(10.dp))
-              Text("کارفرما Mbi")
-          }'''
-
-          source, count = old.subn(new, source, count=1)
-
-          if count != 1:
-              raise SystemExit("Could not replace the app title with the logo")
-
-          imports = [
-              "import androidx.compose.foundation.Image",
-              "import androidx.compose.foundation.layout.Row",
-              "import androidx.compose.foundation.layout.Spacer",
-              "import androidx.compose.foundation.layout.width",
-              "import androidx.compose.foundation.layout.size",
-              "import androidx.compose.ui.Alignment",
-              "import androidx.compose.ui.Modifier",
-              "import androidx.compose.ui.draw.clip",
-              "import androidx.compose.ui.res.painterResource",
-              "import androidx.compose.ui.layout.ContentScale",
-              "import androidx.compose.foundation.shape.RoundedCornerShape",
-              "import androidx.compose.ui.unit.dp",
-          ]
-
-          for item in imports:
-              if item not in source:
-                  source = item + "\n" + source
-
-          target.write_text(source, encoding="utf-8")
-          print(f"Logo added to: {target}")
           PY
 
-      - name: Set Java and Kotlin JVM target to 17
+      - name: Set JVM target 17
         shell: bash
         run: |
           set -euo pipefail
@@ -213,88 +111,76 @@ jobs:
           from pathlib import Path
           import re
 
-          path = Path("app/build.gradle.kts")
+          p = Path("app/build.gradle.kts")
+          s = p.read_text(encoding="utf-8")
 
-          if not path.exists():
-              raise SystemExit("app/build.gradle.kts not found")
+          java = """compileOptions {
+              sourceCompatibility = JavaVersion.VERSION_17
+              targetCompatibility = JavaVersion.VERSION_17
+          }"""
 
-          source = path.read_text(encoding="utf-8")
+          kotlin = """kotlinOptions {
+              jvmTarget = "17"
+          }"""
 
-          java_block = """compileOptions {
-                  sourceCompatibility = JavaVersion.VERSION_17
-                  targetCompatibility = JavaVersion.VERSION_17
-              }"""
-
-          kotlin_block = """kotlinOptions {
-                  jvmTarget = "17"
-              }"""
-
-          if re.search(r"compileOptions\s*\{", source):
-              source = re.sub(
+          if re.search(r"compileOptions\s*\{", s):
+              s = re.sub(
                   r"compileOptions\s*\{.*?\n\s*\}",
-                  java_block,
-                  source,
-                  count=1,
-                  flags=re.S
+                  java, s, count=1, flags=re.S
               )
           else:
-              source = source.replace(
-                  "android {",
-                  "android {\n    " + java_block,
-                  1
-              )
+              s = s.replace("android {", "android {\n" + java, 1)
 
-          if re.search(r"kotlinOptions\s*\{", source):
-              source = re.sub(
+          if re.search(r"kotlinOptions\s*\{", s):
+              s = re.sub(
                   r"kotlinOptions\s*\{.*?\n\s*\}",
-                  kotlin_block,
-                  source,
-                  count=1,
-                  flags=re.S
+                  kotlin, s, count=1, flags=re.S
               )
           else:
-              insertion = re.search(r"\n\s*buildFeatures\s*\{", source)
-              if insertion:
-                  position = insertion.start()
-                  source = (
-                      source[:position]
-                      + "\n    " + kotlin_block
-                      + source[position:]
-                  )
-              else:
-                  raise SystemExit(
-                      "No kotlinOptions or buildFeatures block found; "
-                      "JVM target was not changed."
-                  )
+              pos = re.search(r"\n\s*buildFeatures\s*\{", s)
+              if not pos:
+                  raise SystemExit("buildFeatures not found")
+              s = s[:pos.start()] + "\n" + kotlin + s[pos.start():]
 
-          path.write_text(source, encoding="utf-8")
+          p.write_text(s, encoding="utf-8")
           PY
 
-      - name: Verify project and branding
-        shell: bash
+      - name: Verify branding and project
         run: |
           set -euo pipefail
 
           test -f settings.gradle.kts
           test -f app/build.gradle.kts
           test -f app/src/main/AndroidManifest.xml
-          test -f app/src/main/res/drawable-nodpi/karfarma_logo.png
+
+          test -s app/src/main/res/drawable-nodpi/karfarma_logo.png
 
           for DENSITY in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
-            test -f "app/src/main/res/mipmap-${DENSITY}/ic_launcher.png"
+            test -s "app/src/main/res/mipmap-$DENSITY/ic_launcher.png"
           done
 
           grep -q 'VERSION_17' app/build.gradle.kts
           grep -q 'jvmTarget = "17"' app/build.gradle.kts
-          grep -q '@mipmap/ic_launcher' app/src/main/AndroidManifest.xml
 
       - name: Build APK
         run: gradle --no-daemon :app:assembleDebug
 
+      - name: Rename APK
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          mkdir -p dist
+
+          cp app/build/outputs/apk/debug/app-debug.apk \
+            "dist/Karfama MBI.apk"
+
+          test -s "dist/Karfama MBI.apk"
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: Karfarma-MBI-branded-debug
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: Karfama MBI
+          path: "dist/Karfama MBI.apk"
           if-no-files-found: error
           retention-days: 14
