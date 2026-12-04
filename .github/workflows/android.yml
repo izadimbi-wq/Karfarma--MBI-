@@ -3,7 +3,8 @@ name: Android Debug APK
 
 on:
   push:
-    branches: [main]
+    branches:
+      - main
   workflow_dispatch:
 
 permissions:
@@ -11,41 +12,87 @@ permissions:
 
 jobs:
   build:
+    name: Build Karfarma MBI APK
     runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
+    timeout-minutes: 30
 
-      - uses: actions/setup-java@v4
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - uses: gradle/actions/setup-gradle@v4
+      - name: Set up Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
-      - name: Extract source
+      - name: Extract source ZIP
+        shell: bash
         run: |
+          set -euo pipefail
+          test -f Karfarma-MBI-Source-v1.0.0.zip
           mkdir -p /tmp/karfarma-source
           unzip -q Karfarma-MBI-Source-v1.0.0.zip -d /tmp/karfarma-source
-          cp -R /tmp/karfarma-source/Karfarma-MBI/. .
-          
-      - name: Fix JVM target
-        run: |
-          python3 -c 'from pathlib import Path; p=Path("app/build.gradle.kts"); s=p.read_text(); s=s.replace("    buildFeatures { compose = true }", """    compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
-    }
-    kotlinOptions {
-        jvmTarget = "17"
-    }
-    buildFeatures { compose = true }"""); p.write_text(s)'
+          SOURCE_DIR="$(find /tmp/karfarma-source -name settings.gradle.kts -printf '%h\n' | head -n 1)"
+          test -n "$SOURCE_DIR"
+          cp -a "$SOURCE_DIR/." .
 
-
-      - name: Verify source
+      - name: Set JVM target to 17
+        shell: bash
         run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          p = Path("app/build.gradle.kts")
+          if not p.exists():
+              raise SystemExit("app/build.gradle.kts not found")
+
+          s = p.read_text(encoding="utf-8")
+
+          java = """    compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+              }"""
+
+          kotlin = """    kotlinOptions {
+                  jvmTarget = "17"
+              }"""
+
+          if "compileOptions {" in s:
+              s = re.sub(
+                  r"    compileOptions\s*\{.*?\n    \}",
+                  java, s, count=1, flags=re.S
+              )
+          else:
+              s = s.replace("android {", "android {\n" + java, 1)
+
+          if "kotlinOptions {" in s:
+              s = re.sub(
+                  r"    kotlinOptions\s*\{.*?\n    \}",
+                  kotlin, s, count=1, flags=re.S
+              )
+          else:
+              s = s.replace("    buildFeatures", kotlin + "\n    buildFeatures", 1)
+
+          p.write_text(s, encoding="utf-8")
+          PY
+
+      - name: Verify project
+        run: |
+          set -e
+          test -f settings.gradle.kts
+          test -f app/build.gradle.kts
           test -f app/src/main/AndroidManifest.xml
           test -f app/src/main/java/com/izadimbi/karfarma/MainActivity.kt
+          grep -q 'VERSION_17' app/build.gradle.kts
+          grep -q 'jvmTarget = "17"' app/build.gradle.kts
 
       - name: Build APK
         run: gradle --no-daemon :app:assembleDebug
@@ -55,4 +102,5 @@ jobs:
         with:
           name: Karfarma-MBI-debug
           path: app/build/outputs/apk/debug/app-debug.apk
-
+          if-no-files-found: error
+          retention-days: 14
