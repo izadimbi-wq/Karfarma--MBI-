@@ -1,0 +1,5 @@
+<!-- Add these attributes to the existing <application> element -->
+android:icon="@mipmap/ic_launcher"
+android:roundIcon="@mipmap/ic_launcher"
+android:label="کارفرما Mbi"
+android:supportsRtl="true"
