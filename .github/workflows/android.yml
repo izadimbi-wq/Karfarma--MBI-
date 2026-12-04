@@ -1,1 +1,46 @@
 
+name: Android Debug APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Extract source
+        run: |
+          mkdir -p /tmp/karfarma-source
+          unzip -q Karfarma-MBI-Source-v1.0.0.zip -d /tmp/karfarma-source
+          cp -R /tmp/karfarma-source/Karfarma-MBI/. .
+
+      - name: Verify source
+        run: |
+          test -f app/src/main/AndroidManifest.xml
+          test -f app/src/main/java/com/izadimbi/karfarma/MainActivity.kt
+
+      - name: Build APK
+        run: gradle --no-daemon :app:assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Karfarma-MBI-debug
+          path: app/build/outputs/apk/debug/app-debug.apk
+
