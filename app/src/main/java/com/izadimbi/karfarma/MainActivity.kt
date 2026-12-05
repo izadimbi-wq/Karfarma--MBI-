@@ -110,13 +110,22 @@ private fun HomeScreen(dao: AppDao, onInsert: (Worker) -> Unit) {
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Background)
             )
         },
+      
         floatingActionButton = {
-            ExtendedFloatingActionButton(
-                onClick = { showAdd = true },
-                containerColor = Purple,
-                contentColor = White,
-                text = { Text("افزودن کارگر", fontWeight = FontWeight.Bold) }
+    ExtendedFloatingActionButton(
+        onClick = { showAdd = true },
+        containerColor = Purple,
+        contentColor = White,
+        text = {
+            Text(
+                "افزودن کارگر",
+                fontWeight = FontWeight.Bold
             )
+        },
+        icon = {
+            Text("+", fontWeight = FontWeight.Bold)
+        }
+    )
         }
     ) { padding ->
         LazyColumn(
