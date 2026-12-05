@@ -1,3 +1,4 @@
+
 package com.izadimbi.karfarma
 
 import android.os.Bundle
@@ -87,12 +88,43 @@ private fun HomeScreen(dao: AppDao, onInsert: (Worker) -> Unit) {
     val workers by dao.observeWorkers().collectAsStateWithLifecycle(initialValue = emptyList())
     var showAdd by remember { mutableStateOf(false) }
     var selected by remember { mutableStateOf<Worker?>(null) }
+    var menuExpanded by remember { mutableStateOf(false) }
+    var showAbout by remember { mutableStateOf(false) }
     val activeCount = workers.count { it.active }
 
     Scaffold(
         containerColor = Background,
         topBar = {
             TopAppBar(
+                navigationIcon = {
+                    Box {
+                        IconButton(onClick = { menuExpanded = true }) {
+                            Text(
+                                "☰",
+                                color = Navy,
+                                style = MaterialTheme.typography.headlineSmall
+                            )
+                        }
+
+                        DropdownMenu(
+                            expanded = menuExpanded,
+                            onDismissRequest = { menuExpanded = false }
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text("صفحه اصلی") },
+                                onClick = { menuExpanded = false }
+                            )
+
+                            DropdownMenuItem(
+                                text = { Text("درباره برنامه") },
+                                onClick = {
+                                    menuExpanded = false
+                                    showAbout = true
+                                }
+                            )
+                        }
+                    }
+                },
                 title = {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -101,16 +133,37 @@ private fun HomeScreen(dao: AppDao, onInsert: (Worker) -> Unit) {
                         Image(
                             painter = painterResource(id = R.drawable.karfarma_logo),
                             contentDescription = "لوگوی کارفرما",
-                            modifier = Modifier.size(42.dp).clip(RoundedCornerShape(10.dp)),
+                            modifier = Modifier.size(42.dp)
+                                .clip(RoundedCornerShape(10.dp)),
                             contentScale = ContentScale.Fit
                         )
+
                         Column {
-                            Text("کارفرما MBI", color = Navy, fontWeight = FontWeight.Bold)
-                            Text("سامانه مدیریت کارگران", color = GrayText, style = MaterialTheme.typography.labelSmall)
+                            Text(
+                                "کارفرما MBI",
+                                color = Navy,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                "سامانه مدیریت کارگران",
+                                color = GrayText,
+                                style = MaterialTheme.typography.labelSmall
+                            )
                         }
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = Background)
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = Background
+                )
+            )
+        },
+        bottomBar = {
+            Text(
+                "© @Izadimbi",
+                modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                color = GrayText,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                style = MaterialTheme.typography.labelSmall
             )
         },
         floatingActionButton = {
@@ -127,6 +180,7 @@ private fun HomeScreen(dao: AppDao, onInsert: (Worker) -> Unit) {
             )
         }
     ) { padding ->
+
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(padding),
             contentPadding = PaddingValues(16.dp),
@@ -163,8 +217,18 @@ private fun HomeScreen(dao: AppDao, onInsert: (Worker) -> Unit) {
 
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    SummaryCard(Modifier.weight(1f), "کل کارگران", money(workers.size.toLong()), Purple)
-                    SummaryCard(Modifier.weight(1f), "کارگران فعال", money(activeCount.toLong()), Green)
+                    SummaryCard(
+                        Modifier.weight(1f),
+                        "کل کارگران",
+                        money(workers.size.toLong()),
+                        Purple
+                    )
+                    SummaryCard(
+                        Modifier.weight(1f),
+                        "کارگران فعال",
+                        money(activeCount.toLong()),
+                        Green
+                    )
                 }
             }
 
@@ -194,7 +258,11 @@ private fun HomeScreen(dao: AppDao, onInsert: (Worker) -> Unit) {
                             Modifier.fillMaxWidth().padding(24.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            Text("هنوز کارگری ثبت نشده است", color = Navy, fontWeight = FontWeight.Bold)
+                            Text(
+                                "هنوز کارگری ثبت نشده است",
+                                color = Navy,
+                                fontWeight = FontWeight.Bold
+                            )
                             Spacer(Modifier.height(8.dp))
                             Button(onClick = { showAdd = true }) {
                                 Text("ثبت اولین کارگر")
@@ -216,7 +284,9 @@ private fun HomeScreen(dao: AppDao, onInsert: (Worker) -> Unit) {
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Box(
-                                Modifier.size(48.dp).clip(CircleShape).background(SoftPurple),
+                                Modifier.size(48.dp)
+                                    .clip(CircleShape)
+                                    .background(SoftPurple),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
@@ -261,6 +331,10 @@ private fun HomeScreen(dao: AppDao, onInsert: (Worker) -> Unit) {
                 }
             }
         }
+    }
+
+    if (showAbout) {
+        AboutDialog(onDismiss = { showAbout = false })
     }
 
     if (showAdd) {
@@ -429,7 +503,8 @@ private fun AddWorkerDialog(
                             cardNumber = card,
                             skills = skills,
                             dailyWage = wage.toEnglishDigits().toLongOrNull() ?: 0L,
-                            defaultOvertimeHourlyRate = overtime.toEnglishDigits().toLongOrNull() ?: 0L,
+                            defaultOvertimeHourlyRate =
+                                overtime.toEnglishDigits().toLongOrNull() ?: 0L,
                             insured = insured
                         )
                     )
@@ -780,6 +855,61 @@ private fun PaymentHistoryDialog(
         },
         confirmButton = {
             TextButton(onClick = onDismiss) { Text("بستن") }
+        }
+    )
+}
+
+@Composable
+private fun AboutDialog(onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = {
+            Image(
+                painter = painterResource(id = R.drawable.karfarma_logo),
+                contentDescription = "لوگوی کارفرما",
+                modifier = Modifier.size(76.dp),
+                contentScale = ContentScale.Fit
+            )
+        },
+        title = {
+            Text(
+                "درباره کارفرما MBI",
+                color = Navy,
+                fontWeight = FontWeight.Bold
+            )
+        },
+        text = {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    "سامانه مدیریت کارگران",
+                    color = Purple,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    "ابزاری برای ثبت کارکرد روزانه، مدیریت اطلاعات کارگران، محاسبه دستمزد و پیگیری پرداخت‌ها.",
+                    color = Navy
+                )
+                HorizontalDivider()
+                Text(
+                    "© @Izadimbi",
+                    color = GrayText,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    "تمام حقوق محفوظ است.",
+                    color = GrayText,
+                    style = MaterialTheme.typography.labelSmall
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text("بستن")
+            }
         }
     )
 }
