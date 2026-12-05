@@ -1,3 +1,4 @@
+
 name: Android Debug APK
 
 on:
@@ -30,15 +31,32 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      # Keep the repository version of MainActivity before the ZIP is extracted.
-      - name: Backup MainActivity
+      # Backup all updated app source files before ZIP extraction.
+      - name: Backup app source overrides
         shell: bash
         run: |
           set -euo pipefail
-          OVERRIDE="app/src/main/java/com/izadimbi/karfarma/MainActivity.kt"
-          test -s "$OVERRIDE"
-          mkdir -p /tmp/karfarma-overrides
-          cp "$OVERRIDE" /tmp/karfarma-overrides/MainActivity.kt
+
+          OVERRIDE_DIR="app/src/main/java/com/izadimbi/karfarma"
+
+          test -s "$OVERRIDE_DIR/MainActivity.kt"
+          test -s "$OVERRIDE_DIR/data/Entities.kt"
+          test -s "$OVERRIDE_DIR/data/AppDao.kt"
+          test -s "$OVERRIDE_DIR/data/AppDatabase.kt"
+
+          mkdir -p /tmp/karfarma-overrides/data
+
+          cp "$OVERRIDE_DIR/MainActivity.kt" \
+            /tmp/karfarma-overrides/MainActivity.kt
+
+          cp "$OVERRIDE_DIR/data/Entities.kt" \
+            /tmp/karfarma-overrides/data/Entities.kt
+
+          cp "$OVERRIDE_DIR/data/AppDao.kt" \
+            /tmp/karfarma-overrides/data/AppDao.kt
+
+          cp "$OVERRIDE_DIR/data/AppDatabase.kt" \
+            /tmp/karfarma-overrides/data/AppDatabase.kt
 
       - name: Extract source
         shell: bash
@@ -54,9 +72,20 @@ jobs:
           test -n "$SOURCE_DIR"
           cp -a "$SOURCE_DIR/." .
 
-          mkdir -p app/src/main/java/com/izadimbi/karfarma
+          # Restore updated source files after ZIP extraction.
+          mkdir -p app/src/main/java/com/izadimbi/karfarma/data
+
           cp /tmp/karfarma-overrides/MainActivity.kt \
             app/src/main/java/com/izadimbi/karfarma/MainActivity.kt
+
+          cp /tmp/karfarma-overrides/data/Entities.kt \
+            app/src/main/java/com/izadimbi/karfarma/data/Entities.kt
+
+          cp /tmp/karfarma-overrides/data/AppDao.kt \
+            app/src/main/java/com/izadimbi/karfarma/data/AppDao.kt
+
+          cp /tmp/karfarma-overrides/data/AppDatabase.kt \
+            app/src/main/java/com/izadimbi/karfarma/data/AppDatabase.kt
 
       - name: Install branding
         shell: bash
@@ -166,7 +195,14 @@ jobs:
           test -f settings.gradle.kts
           test -f app/build.gradle.kts
           test -f app/src/main/AndroidManifest.xml
-          test -s app/src/main/java/com/izadimbi/karfarma/MainActivity.kt
+
+          APP_DIR="app/src/main/java/com/izadimbi/karfarma"
+
+          test -s "$APP_DIR/MainActivity.kt"
+          test -s "$APP_DIR/data/Entities.kt"
+          test -s "$APP_DIR/data/AppDao.kt"
+          test -s "$APP_DIR/data/AppDatabase.kt"
+
           test -s app/src/main/res/drawable-nodpi/karfarma_logo.png
 
           for DENSITY in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
