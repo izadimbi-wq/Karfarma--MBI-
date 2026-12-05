@@ -44,7 +44,9 @@ jobs:
 
           test -n "$SOURCE_DIR"
           cp -a "$SOURCE_DIR/." .
-
+          mkdir -p app/src/main/java/com/izadimbi/karfarma
+          cp /tmp/karfarma-overrides/MainActivity.kt \
+            app/src/main/java/com/izadimbi/karfarma/MainActivity.kt
       - name: Install branding
         shell: bash
         run: |
