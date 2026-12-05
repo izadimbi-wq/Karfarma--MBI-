@@ -1,0 +1,105 @@
+package com.izadimbi.karfarma.data
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.Query
+import androidx.room.Update
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface AppDao {
+
+    @Query("SELECT * FROM workers ORDER BY active DESC, lastName, firstName")
+    fun observeWorkers(): Flow<List<Worker>>
+
+    @Insert
+    suspend fun insertWorker(worker: Worker): Long
+
+    @Update
+    suspend fun updateWorker(worker: Worker)
+
+    @Query("UPDATE workers SET active = 0 WHERE id = :workerId")
+    suspend fun deactivateWorker(workerId: Long)
+
+    @Insert
+    suspend fun insertWorkEntry(entry: WorkEntry): Long
+
+    @Query("""
+        SELECT * FROM work_entries
+        WHERE workerId = :workerId
+        ORDER BY id DESC
+    """)
+    fun observeWorkEntries(workerId: Long): Flow<List<WorkEntry>>
+
+    @Insert
+    suspend fun insertPayment(payment: Payment): Long
+
+    @Query("""
+        SELECT * FROM payments
+        WHERE workerId = :workerId
+        ORDER BY id DESC
+    """)
+    fun observePayments(workerId: Long): Flow<List<Payment>>
+
+    @Query("""
+        SELECT COALESCE(SUM(regularAmount + overtimeAmount), 0)
+        FROM work_entries
+        WHERE workerId = :workerId
+    """)
+    fun observeEarned(workerId: Long): Flow<Long>
+
+    @Query("""
+        SELECT COALESCE(SUM(amount), 0)
+        FROM payments
+        WHERE workerId = :workerId
+    """)
+    fun observePaid(workerId: Long): Flow<Long>
+
+    // تعداد کارگران بیمه‌شده
+    @Query("SELECT COUNT(*) FROM workers WHERE insured = 1")
+    fun observeInsuredCount(): Flow<Int>
+
+    // تعداد کارگران فاقد بیمه
+    @Query("SELECT COUNT(*) FROM workers WHERE insured = 0")
+    fun observeUninsuredCount(): Flow<Int>
+
+    // فهرست کارگران بیمه‌شده
+    @Query("""
+        SELECT * FROM workers
+        WHERE insured = 1
+        ORDER BY lastName, firstName
+    """)
+    fun observeInsuredWorkers(): Flow<List<Worker>>
+
+    // فهرست کارگران فاقد بیمه
+    @Query("""
+        SELECT * FROM workers
+        WHERE insured = 0
+        ORDER BY lastName, firstName
+    """)
+    fun observeUninsuredWorkers(): Flow<List<Worker>>
+
+    // گزارش کارکرد در بازه تاریخ شمسی
+    @Query("""
+        SELECT * FROM work_entries
+        WHERE dateJalali >= :fromDate
+        AND dateJalali <= :toDate
+        ORDER BY dateJalali, workerId
+    """)
+    fun observeEntriesBetween(
+        fromDate: String,
+        toDate: String
+    ): Flow<List<WorkEntry>>
+
+    // گزارش پرداخت‌ها در بازه تاریخ شمسی
+    @Query("""
+        SELECT * FROM payments
+        WHERE dateJalali >= :fromDate
+        AND dateJalali <= :toDate
+        ORDER BY dateJalali, workerId
+    """)
+    fun observePaymentsBetween(
+        fromDate: String,
+        toDate: String
+    ): Flow<List<Payment>>
+}
