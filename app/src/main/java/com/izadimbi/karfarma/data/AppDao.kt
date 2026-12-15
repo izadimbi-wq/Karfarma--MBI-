@@ -30,6 +30,24 @@ interface AppDao {
 
     @Insert
     suspend fun insertPayment(payment: Payment): Long
+
+    @Insert
+    suspend fun insertAdvance(advance: WorkerAdvance): Long
+
+    @Query("SELECT * FROM worker_advances WHERE workerId = :workerId ORDER BY id DESC")
+    fun observeAdvances(workerId: Long): Flow<List<WorkerAdvance>>
+
+    @Query("SELECT COALESCE(SUM(amount), 0) FROM worker_advances WHERE workerId = :workerId")
+    fun observeAdvanceTotal(workerId: Long): Flow<Long>
+
+    @Query("SELECT * FROM worker_advances ORDER BY dateJalali, workerId")
+    fun observeAllAdvances(): Flow<List<WorkerAdvance>>
+
+    @Insert
+    suspend fun insertWorkerDocument(document: WorkerDocument): Long
+
+    @Query("SELECT * FROM worker_documents WHERE workerId = :workerId ORDER BY id DESC")
+    fun observeWorkerDocuments(workerId: Long): Flow<List<WorkerDocument>>
 @Query("SELECT * FROM work_entries ORDER BY dateJalali, workerId")
 fun observeAllWorkEntries(): Flow<List<WorkEntry>>
 
