@@ -595,6 +595,11 @@ private fun AddWorkerDialog(
     var wage by remember { mutableStateOf("") }
     var overtime by remember { mutableStateOf("") }
     var insured by remember { mutableStateOf(false) }
+    var maritalStatus by remember { mutableStateOf("مجرد") }
+    var childrenCount by remember { mutableStateOf("0") }
+    var address by remember { mutableStateOf("") }
+    var contractDuration by remember { mutableStateOf("") }
+    var contractNumber by remember { mutableStateOf("") }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -622,6 +627,54 @@ private fun AddWorkerDialog(
                     OutlinedTextField(
                         phone, { phone = it },
                         label = { Text("شماره تماس") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+                item {
+                    Text("وضعیت تأهل", fontWeight = FontWeight.Bold)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        listOf("مجرد", "متأهل").forEach { option ->
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                RadioButton(
+                                    selected = maritalStatus == option,
+                                    onClick = { maritalStatus = option }
+                                )
+                                Text(option)
+                            }
+                        }
+                    }
+                }
+                item {
+                    OutlinedTextField(
+                        value = childrenCount,
+                        onValueChange = { childrenCount = it },
+                        label = { Text("تعداد فرزندان") },
+                        modifier = Modifier.fillMaxWidth(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                    )
+                }
+                item {
+                    OutlinedTextField(
+                        value = address,
+                        onValueChange = { address = it },
+                        label = { Text("آدرس محل سکونت") },
+                        modifier = Modifier.fillMaxWidth(),
+                        minLines = 2
+                    )
+                }
+                item {
+                    OutlinedTextField(
+                        value = contractDuration,
+                        onValueChange = { contractDuration = it },
+                        label = { Text("مدت قرارداد (مثلاً ۳ ماهه یا از تاریخ تا تاریخ)") },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+                item {
+                    OutlinedTextField(
+                        value = contractNumber,
+                        onValueChange = { contractNumber = it },
+                        label = { Text("شماره قرارداد") },
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
@@ -692,7 +745,12 @@ private fun AddWorkerDialog(
                             dailyWage = wage.toEnglishDigits().toLongOrNull() ?: 0L,
                             defaultOvertimeHourlyRate =
                                 overtime.toEnglishDigits().toLongOrNull() ?: 0L,
-                            insured = insured
+                            insured = insured,
+                            maritalStatus = maritalStatus,
+                            childrenCount = childrenCount.toEnglishDigits().toIntOrNull() ?: 0,
+                            address = address.trim(),
+                            contractDuration = contractDuration.trim(),
+                            contractNumber = contractNumber.trim()
                         )
                     )
                 }
@@ -716,11 +774,16 @@ private fun WorkerDetailsDialog(
         .collectAsStateWithLifecycle(initialValue = 0L)
     val paid by dao.observePaid(worker.id)
         .collectAsStateWithLifecycle(initialValue = 0L)
+    val advanceTotal by dao.observeAdvanceTotal(worker.id)
+        .collectAsStateWithLifecycle(initialValue = 0L)
+    val advances by dao.observeAdvances(worker.id)
+        .collectAsStateWithLifecycle(initialValue = emptyList())
     val entries by dao.observeWorkEntries(worker.id)
         .collectAsStateWithLifecycle(initialValue = emptyList())
 
     var showWorkEntry by remember { mutableStateOf(false) }
     var showPayments by remember { mutableStateOf(false) }
+    var showAdvance by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
     AlertDialog(
@@ -733,6 +796,11 @@ private fun WorkerDetailsDialog(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text("شماره تماس: ${worker.phone}")
+                Text("وضعیت تأهل: ${worker.maritalStatus}")
+                Text("تعداد فرزندان: ${worker.childrenCount}")
+                Text("آدرس سکونت: ${worker.address.ifBlank { "ثبت نشده" }}")
+                Text("مدت قرارداد: ${worker.contractDuration.ifBlank { "ثبت نشده" }}")
+                Text("شماره قرارداد: ${worker.contractNumber.ifBlank { "ثبت نشده" }}")
                 Text("شماره حساب: ${worker.accountNumber}")
                 Text("شماره کارت: ${worker.cardNumber}")
                 Text("مهارت‌ها: ${worker.skills}")
@@ -746,9 +814,11 @@ private fun WorkerDetailsDialog(
                 Text("خلاصه مالی", color = Purple, fontWeight = FontWeight.Bold)
                 Text("مجموع دستمزد ثبت‌شده: ${money(earned)} تومان")
                 Text("مجموع پرداخت‌ها: ${money(paid)} تومان")
+                Text("مجموع مساعده‌ها: ${money(advanceTotal)} تومان")
+                val balanceAfterAdvances = earned - paid - advanceTotal
                 Text(
-                    "مانده حساب: ${money(earned - paid)} تومان",
-                    color = if (earned - paid >= 0) Green else Red
+                    "مانده حساب پس از مساعده: ${money(balanceAfterAdvances)} تومان",
+                    color = if (balanceAfterAdvances >= 0) Green else Red
                 )
                 Text(
                     "نرخ اضافه‌کاری: ${money(worker.defaultOvertimeHourlyRate)} تومان"
@@ -768,6 +838,20 @@ private fun WorkerDetailsDialog(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text("مشاهده سوابق پرداخت")
+                }
+                OutlinedButton(
+                    onClick = { showAdvance = true },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("ثبت مساعده از حقوق آینده")
+                }
+                if (advances.isNotEmpty()) {
+                    Text("سوابق مساعده", color = Purple, fontWeight = FontWeight.Bold)
+                    advances.forEach { advance ->
+                        Text("${advance.dateJalali} | ${money(advance.amount)} تومان" +
+                            if (advance.dueDateJalali.isNotBlank()) " | تسویه تا ${advance.dueDateJalali}" else "")
+                        if (advance.note.isNotBlank()) Text("توضیح: ${advance.note}")
+                    }
                 }
 
                 Text("سوابق کارکرد", color = Purple, fontWeight = FontWeight.Bold)
@@ -825,6 +909,17 @@ private fun WorkerDetailsDialog(
         PaymentHistoryDialog(worker.id, dao) {
             showPayments = false
         }
+    }
+
+    if (showAdvance) {
+        AddAdvanceDialog(
+            worker = worker,
+            onDismiss = { showAdvance = false },
+            onSave = { advance ->
+                scope.launch { dao.insertAdvance(advance) }
+                showAdvance = false
+            }
+        )
     }
 }
 
@@ -1562,6 +1657,77 @@ private fun AddWorkEntryDialog(
             }
         )
     }
+}
+
+@Composable
+private fun AddAdvanceDialog(
+    worker: Worker,
+    onDismiss: () -> Unit,
+    onSave: (WorkerAdvance) -> Unit
+) {
+    var date by remember { mutableStateOf(todayJalali()) }
+    var amount by remember { mutableStateOf("") }
+    var dueDate by remember { mutableStateOf("") }
+    var note by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf("") }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("ثبت مساعده کارگر") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("${worker.firstName} ${worker.lastName}")
+                OutlinedTextField(
+                    value = date, onValueChange = { date = it },
+                    label = { Text("تاریخ پرداخت مساعده (شمسی)") },
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = amount, onValueChange = { amount = it },
+                    label = { Text("مبلغ مساعده (تومان)") },
+                    modifier = Modifier.fillMaxWidth(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
+                )
+                OutlinedTextField(
+                    value = dueDate, onValueChange = { dueDate = it },
+                    label = { Text("مهلت تسویه (شمسی، اختیاری)") },
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = note, onValueChange = { note = it },
+                    label = { Text("توضیحات (اختیاری)") },
+                    modifier = Modifier.fillMaxWidth()
+                )
+                if (error.isNotBlank()) Text(error, color = Red)
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                val normalizedDate = date.toEnglishDigits().trim()
+                val normalizedDueDate = dueDate.toEnglishDigits().trim()
+                val value = amount.toEnglishDigits().toLongOrNull()
+                val datePattern = Regex("^14\\d{2}/(0[1-9]|1[0-2])/(0[1-9]|[12]\\d|3[01])$")
+                when {
+                    !datePattern.matches(normalizedDate) ->
+                        error = "تاریخ مساعده را به شکل ۱۴۰۵/۰۱/۰۱ وارد کنید."
+                    value == null || value <= 0L ->
+                        error = "مبلغ مساعده باید بیشتر از صفر باشد."
+                    normalizedDueDate.isNotBlank() && !datePattern.matches(normalizedDueDate) ->
+                        error = "مهلت تسویه را صحیح وارد کنید."
+                    else -> onSave(
+                        WorkerAdvance(
+                            workerId = worker.id,
+                            dateJalali = normalizedDate,
+                            amount = value,
+                            dueDateJalali = normalizedDueDate,
+                            note = note.trim()
+                        )
+                    )
+                }
+            }) { Text("ثبت مساعده") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("انصراف") } }
+    )
 }
 
 @Composable
