@@ -1150,28 +1150,29 @@ private fun WorkerDetailsDialog(
                 add("مدت قرارداد: ${worker.contractDuration} | شماره قرارداد: ${worker.contractNumber}")
                 add("وضعیت بیمه: ${if (worker.insured) "بیمه‌شده" else "فاقد بیمه"}")
                 add(" ")
-                add("سوابق کارکرد")
+                add("## سوابق کارکرد")
                 entries.forEach { e ->
                     add("${e.dateJalali} | کار عادی: ${e.regularMinutes} دقیقه | اضافه‌کاری: ${e.overtimeMinutes} دقیقه")
                     add("دستمزد: ${money(e.regularAmount + e.overtimeAmount)} تومان")
                     if (e.note.isNotBlank()) add("توضیحات: ${e.note}")
                 }
                 add(" ")
-                add("سوابق پرداخت")
+                add("## سوابق پرداخت")
                 paymentsForReport.forEach { p ->
                     add("${p.dateJalali} | ${money(p.amount)} تومان | ${p.method} | کد پیگیری: ${p.trackingCode}")
                 }
                 add(" ")
-                add("سوابق مساعده")
+                add("## سوابق مساعده")
                 advances.forEach { a ->
                     add("${a.dateJalali} | ${money(a.amount)} تومان | مهلت تسویه: ${a.dueDateJalali}")
                     if (a.note.isNotBlank()) add("توضیحات: ${a.note}")
                 }
                 add(" ")
-                add("جمع دستمزد: ${money(earned)} تومان")
-                add("جمع پرداخت: ${money(paid)} تومان")
-                add("جمع مساعده: ${money(advanceTotal)} تومان")
-                add("مانده: ${money(earned - paid - advanceTotal)} تومان")
+                add("## جمع‌بندی مالی")
+                add("TOTAL|دستمزد: ${money(earned)} تومان")
+                add("TOTAL|پرداخت: ${money(paid)} تومان")
+                add("TOTAL|مساعده: ${money(advanceTotal)} تومان")
+                add("TOTAL|مانده حساب: ${money(earned - paid - advanceTotal)} تومان")
                 add("© @Izadimbi")
             }
             try {
@@ -2548,23 +2549,23 @@ private fun ReportsDialog(
             val to = toDate.toEnglishDigits().trim()
             val targetWorkers = selectedWorker?.let { listOf(it) } ?: workers
             val reportLines = buildList {
-                add("بازه گزارش: $from تا $to")
-                add(if (selectedWorker == null) "گزارش همه کارگران" else "گزارش کارگر: ${selectedWorker!!.firstName} ${selectedWorker!!.lastName}")
+                add("## بازه گزارش: $from تا $to")
+                add("## " + if (selectedWorker == null) "گزارش همه کارگران" else "گزارش کارگر: ${selectedWorker!!.firstName} ${selectedWorker!!.lastName}")
                 targetWorkers.forEach { worker ->
                     add(" ")
-                    add("کارگر: ${worker.firstName} ${worker.lastName}")
+                    add("## کارگر: ${worker.firstName} ${worker.lastName}")
                     add("تماس: ${worker.phone} | بیمه: ${if (worker.insured) "بیمه‌شده" else "فاقد بیمه"}")
                     add("تأهل: ${worker.maritalStatus} | فرزندان: ${worker.childrenCount}")
                     val we = entries.filter { it.workerId == worker.id && it.dateJalali >= from && it.dateJalali <= to }
                     val wp = payments.filter { it.workerId == worker.id && it.dateJalali >= from && it.dateJalali <= to }
                     val wa = advances.filter { it.workerId == worker.id && it.dateJalali >= from && it.dateJalali <= to }
-                    we.forEach { e -> add("کارکرد ${e.dateJalali}: عادی ${e.regularMinutes} دقیقه، اضافه‌کاری ${e.overtimeMinutes} دقیقه، مبلغ ${money(e.regularAmount + e.overtimeAmount)} تومان") }
-                    wp.forEach { p -> add("پرداخت ${p.dateJalali}: ${money(p.amount)} تومان، ${p.method}، پیگیری ${p.trackingCode}") }
-                    wa.forEach { a -> add("مساعده ${a.dateJalali}: ${money(a.amount)} تومان، تسویه تا ${a.dueDateJalali}") }
+                    we.forEach { e -> add("ROW|کارکرد ${e.dateJalali}: عادی ${e.regularMinutes} دقیقه، اضافه‌کاری ${e.overtimeMinutes} دقیقه، مبلغ ${money(e.regularAmount + e.overtimeAmount)} تومان") }
+                    wp.forEach { p -> add("ROW|پرداخت ${p.dateJalali}: ${money(p.amount)} تومان، ${p.method}، پیگیری ${p.trackingCode}") }
+                    wa.forEach { a -> add("ROW|مساعده ${a.dateJalali}: ${money(a.amount)} تومان، تسویه تا ${a.dueDateJalali}") }
                     val earned = we.sumOf { it.regularAmount + it.overtimeAmount }
                     val paid = wp.sumOf { it.amount }
                     val advance = wa.sumOf { it.amount }
-                    add("جمع دوره: دستمزد ${money(earned)} | پرداخت ${money(paid)} | مساعده ${money(advance)} | مانده ${money(earned - paid - advance)} تومان")
+                    add("TOTAL|جمع دوره: دستمزد ${money(earned)} | پرداخت ${money(paid)} | مساعده ${money(advance)} | مانده ${money(earned - paid - advance)} تومان")
                 }
                 add("© @Izadimbi")
             }
@@ -2663,29 +2664,29 @@ private fun FinanceOverviewDialog(
             val from = fromDate.toEnglishDigits().trim()
             val to = toDate.toEnglishDigits().trim()
             val reportLines = buildList {
-                add("بازه گزارش: $from تا $to")
-                add("تعداد کارگران: ${workers.size}")
+                add("## بازه گزارش: $from تا $to")
+                add("## تعداد کارگران: ${workers.size}")
                 workers.forEach { worker ->
                     add(" ")
-                    add("کارگر: ${worker.firstName} ${worker.lastName}")
+                    add("## کارگر: ${worker.firstName} ${worker.lastName}")
                     add("تماس: ${worker.phone} | بیمه: ${if (worker.insured) "بیمه‌شده" else "فاقد بیمه"}")
                     add("تأهل: ${worker.maritalStatus} | فرزندان: ${worker.childrenCount}")
                     val workerEntries = entries.filter { it.workerId == worker.id && it.dateJalali >= from && it.dateJalali <= to }
                     val workerPayments = payments.filter { it.workerId == worker.id && it.dateJalali >= from && it.dateJalali <= to }
                     val workerAdvances = advances.filter { it.workerId == worker.id && it.dateJalali >= from && it.dateJalali <= to }
                     workerEntries.forEach { e ->
-                        add("کارکرد ${e.dateJalali}: عادی ${e.regularMinutes} دقیقه، اضافه‌کاری ${e.overtimeMinutes} دقیقه، مبلغ ${money(e.regularAmount + e.overtimeAmount)} تومان")
+                        add("ROW|کارکرد ${e.dateJalali}: عادی ${e.regularMinutes} دقیقه، اضافه‌کاری ${e.overtimeMinutes} دقیقه، مبلغ ${money(e.regularAmount + e.overtimeAmount)} تومان")
                     }
                     workerPayments.forEach { p ->
-                        add("پرداخت ${p.dateJalali}: ${money(p.amount)} تومان، ${p.method}، پیگیری ${p.trackingCode}")
+                        add("ROW|پرداخت ${p.dateJalali}: ${money(p.amount)} تومان، ${p.method}، پیگیری ${p.trackingCode}")
                     }
                     workerAdvances.forEach { a ->
-                        add("مساعده ${a.dateJalali}: ${money(a.amount)} تومان، تسویه تا ${a.dueDateJalali}")
+                        add("ROW|مساعده ${a.dateJalali}: ${money(a.amount)} تومان، تسویه تا ${a.dueDateJalali}")
                     }
                     val earnedInRange = workerEntries.sumOf { it.regularAmount + it.overtimeAmount }
                     val paidInRange = workerPayments.sumOf { it.amount }
                     val advanceInRange = workerAdvances.sumOf { it.amount }
-                    add("جمع دوره: دستمزد ${money(earnedInRange)} | پرداخت ${money(paidInRange)} | مساعده ${money(advanceInRange)} | مانده ${money(earnedInRange - paidInRange - advanceInRange)} تومان")
+                    add("TOTAL|جمع دوره: دستمزد ${money(earnedInRange)} | پرداخت ${money(paidInRange)} | مساعده ${money(advanceInRange)} | مانده ${money(earnedInRange - paidInRange - advanceInRange)} تومان")
                 }
                 add("© @Izadimbi")
             }
