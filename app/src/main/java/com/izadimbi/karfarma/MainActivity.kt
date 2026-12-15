@@ -115,7 +115,7 @@ private fun writePersianPdf(context: Context, uri: Uri, title: String, lines: Li
         textSize = 8f
     }
     var pageNumber = 0
-    var page: PdfDocument.Page
+    lateinit var page: PdfDocument.Page
     var y = 0f
 
     fun startNewPage() {
