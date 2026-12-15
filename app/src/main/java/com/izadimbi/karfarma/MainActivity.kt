@@ -4,6 +4,13 @@ import android.os.Bundle
 import android.content.Intent
 import android.net.Uri
 import android.graphics.Bitmap
+import android.graphics.Paint
+import android.graphics.pdf.PdfDocument
+import android.content.Context
+import android.text.Layout
+import android.text.StaticLayout
+import android.text.TextDirectionHeuristics
+import android.text.TextPaint
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.platform.LocalContext
@@ -78,6 +85,60 @@ private val GrayText: Color
     @Composable get() = LocalKarfarmaPalette.current.grayText
 private val White: Color
     @Composable get() = LocalKarfarmaPalette.current.white
+
+private fun writePersianPdf(context: Context, uri: Uri, title: String, lines: List<String>) {
+    val document = PdfDocument()
+    val pageWidth = 595
+    val pageHeight = 842
+    val margin = 38f
+    val textPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.BLACK
+        textSize = 11f
+    }
+    val titlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.rgb(32, 43, 80)
+        textSize = 17f
+        isFakeBoldText = true
+    }
+    var pageNumber = 1
+    var page = document.startPage(
+        PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber).create()
+    )
+    var y = 42f
+
+    fun nextPage() {
+        document.finishPage(page)
+        pageNumber++
+        page = document.startPage(
+            PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber).create()
+        )
+        y = 42f
+    }
+
+    fun drawParagraph(value: String, paint: TextPaint, spacing: Float = 7f) {
+        val layout = StaticLayout.Builder.obtain(
+            value, 0, value.length, paint, (pageWidth - margin * 2).toInt()
+        ).setAlignment(Layout.Alignment.ALIGN_NORMAL)
+            .setTextDirection(TextDirectionHeuristics.RTL)
+            .setIncludePad(true)
+            .build()
+
+        if (y + layout.height > pageHeight - 42f) nextPage()
+        page.canvas.save()
+        page.canvas.translate(margin, y)
+        layout.draw(page.canvas)
+        page.canvas.restore()
+        y += layout.height + spacing
+    }
+
+    drawParagraph(title, titlePaint, 14f)
+    lines.forEach { drawParagraph(it, textPaint) }
+    document.finishPage(page)
+    context.contentResolver.openOutputStream(uri)?.use { output ->
+        document.writeTo(output)
+    } ?: throw IllegalStateException("امکان ذخیره فایل PDF وجود ندارد.")
+    document.close()
+}
 
 private fun money(value: Long): String =
     NumberFormat.getNumberInstance(Locale("fa", "IR")).format(value)
@@ -798,6 +859,51 @@ private fun WorkerDetailsDialog(
         .collectAsStateWithLifecycle(initialValue = emptyList())
     val entries by dao.observeWorkEntries(worker.id)
         .collectAsStateWithLifecycle(initialValue = emptyList())
+    val paymentsForReport by dao.observePayments(worker.id)
+        .collectAsStateWithLifecycle(initialValue = emptyList())
+
+    val context = LocalContext.current
+    val pdfLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/pdf")
+    ) { uri ->
+        if (uri != null) {
+            val reportLines = buildList {
+                add("نام: ${worker.firstName} ${worker.lastName}")
+                add("شماره تماس: ${worker.phone}")
+                add("وضعیت تأهل: ${worker.maritalStatus} | فرزندان: ${worker.childrenCount}")
+                add("نشانی: ${worker.address}")
+                add("مدت قرارداد: ${worker.contractDuration} | شماره قرارداد: ${worker.contractNumber}")
+                add("وضعیت بیمه: ${if (worker.insured) "بیمه‌شده" else "فاقد بیمه"}")
+                add(" ")
+                add("سوابق کارکرد")
+                entries.forEach { e ->
+                    add("${e.dateJalali} | کار عادی: ${e.regularMinutes} دقیقه | اضافه‌کاری: ${e.overtimeMinutes} دقیقه")
+                    add("دستمزد: ${money(e.regularAmount + e.overtimeAmount)} تومان")
+                    if (e.note.isNotBlank()) add("توضیحات: ${e.note}")
+                }
+                add(" ")
+                add("سوابق پرداخت")
+                paymentsForReport.forEach { p ->
+                    add("${p.dateJalali} | ${money(p.amount)} تومان | ${p.method} | کد پیگیری: ${p.trackingCode}")
+                }
+                add(" ")
+                add("سوابق مساعده")
+                advances.forEach { a ->
+                    add("${a.dateJalali} | ${money(a.amount)} تومان | مهلت تسویه: ${a.dueDateJalali}")
+                    if (a.note.isNotBlank()) add("توضیحات: ${a.note}")
+                }
+                add(" ")
+                add("جمع دستمزد: ${money(earned)} تومان")
+                add("جمع پرداخت: ${money(paid)} تومان")
+                add("جمع مساعده: ${money(advanceTotal)} تومان")
+                add("مانده: ${money(earned - paid - advanceTotal)} تومان")
+                add("© @Izadimbi")
+            }
+            try {
+                writePersianPdf(context, uri, "گزارش تفصیلی پرونده کارگر", reportLines)
+            } catch (_: Exception) { }
+        }
+    }
 
     var showWorkEntry by remember { mutableStateOf(false) }
     var showPayments by remember { mutableStateOf(false) }
@@ -850,6 +956,14 @@ private fun WorkerDetailsDialog(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text("عکس و مدارک پرونده کارگر")
+                }
+                OutlinedButton(
+                    onClick = {
+                        pdfLauncher.launch("گزارش-${worker.firstName}-${worker.lastName}.pdf")
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("خروجی PDF پرونده و سوابق مالی")
                 }
 
                 Button(
