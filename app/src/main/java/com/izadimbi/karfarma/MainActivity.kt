@@ -353,6 +353,177 @@ private fun HomeScreen(dao: AppDao, onInsert: (Worker) -> Unit) {
 }
 
 @Composable
+private fun FinancialSummaryDialog(
+    workers: List<Worker>,
+    entries: List<WorkEntry>,
+    payments: List<Payment>,
+    onDismiss: () -> Unit
+) {
+    val totalWages = entries.sumOf {
+        it.regularAmount + it.overtimeAmount
+    }
+    val totalPayments = payments.sumOf { it.amount }
+    val totalBalance = totalWages - totalPayments
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text("خلاصه مالی همه کارگران", fontWeight = FontWeight.Bold)
+        },
+        text = {
+            LazyColumn(
+                modifier = Modifier.heightIn(max = 540.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                item {
+                    FinanceTotalCard(
+                        "مجموع دستمزد ثبت‌شده",
+                        totalWages,
+                        SoftPurple
+                    )
+                }
+
+                item {
+                    FinanceTotalCard(
+                        "مجموع پرداخت‌ها",
+                        totalPayments,
+                        Background
+                    )
+                }
+
+                item {
+                    FinanceTotalCard(
+                        "مانده خالص حساب‌ها",
+                        totalBalance,
+                        if (totalBalance >= 0)
+                            Color(0xFFE5F3EE)
+                        else Color(0xFFFBEAEA),
+                        if (totalBalance >= 0) Green else Red
+                    )
+                    Text(
+                        "مانده مثبت به معنی طلب خالص کارگران و مانده منفی به معنی بدهکاری خالص است.",
+                        color = GrayText,
+                        style = MaterialTheme.typography.labelSmall
+                    )
+                }
+
+                item {
+                    Text(
+                        "جزئیات حساب هر کارگر",
+                        color = Navy,
+                        fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                }
+
+                if (workers.isEmpty()) {
+                    item {
+                        Text("هنوز کارگری ثبت نشده است.")
+                    }
+                } else {
+                    items(workers, key = { it.id }) { worker ->
+                        val earned = entries
+                            .filter { it.workerId == worker.id }
+                            .sumOf {
+                                it.regularAmount + it.overtimeAmount
+                            }
+
+                        val paid = payments
+                            .filter { it.workerId == worker.id }
+                            .sumOf { it.amount }
+
+                        val balance = earned - paid
+
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = CardDefaults.cardColors(
+                                containerColor = Background
+                            ),
+                            shape = RoundedCornerShape(13.dp)
+                        ) {
+                            Column(
+                                Modifier.fillMaxWidth().padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(
+                                    "${worker.firstName} ${worker.lastName}" +
+                                        if (worker.active) "" else " (غیرفعال)",
+                                    color = Navy,
+                                    fontWeight = FontWeight.Bold
+                                )
+
+                                Text("مجموع دستمزد: ${money(earned)} تومان")
+                                Text("مجموع پرداختی: ${money(paid)} تومان")
+
+                                HorizontalDivider()
+
+                                Text(
+                                    when {
+                                        balance > 0 ->
+                                            "طلب کارگر: ${money(balance)} تومان"
+                                        balance < 0 ->
+                                            "بدهکاری کارگر: ${money(kotlin.math.abs(balance))} تومان"
+                                        else -> "حساب تسویه است"
+                                    },
+                                    color = when {
+                                        balance > 0 -> Green
+                                        balance < 0 -> Red
+                                        else -> GrayText
+                                    },
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                    }
+                }
+
+                item {
+                    Text(
+                        "تمام مبالغ به تومان است و بر اساس سوابق ثبت‌شده محاسبه می‌شود.",
+                        color = GrayText,
+                        style = MaterialTheme.typography.labelSmall
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text("بستن")
+            }
+        }
+    )
+}
+
+@Composable
+private fun FinanceTotalCard(
+    title: String,
+    amount: Long,
+    backgroundColor: Color,
+    amountColor: Color = Navy
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(
+            containerColor = backgroundColor
+        ),
+        shape = RoundedCornerShape(14.dp)
+    ) {
+        Column(
+            Modifier.fillMaxWidth().padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Text(title, color = GrayText)
+            Text(
+                "${money(kotlin.math.abs(amount))} تومان",
+                color = amountColor,
+                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.titleLarge
+            )
+        }
+    }
+}
+
+@Composable
 private fun SummaryCard(
     modifier: Modifier,
     title: String,
