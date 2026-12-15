@@ -142,8 +142,6 @@ val allPayments by dao.observeAllPayments()
                             )
                         }
                     }
-
-
                 title = {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
