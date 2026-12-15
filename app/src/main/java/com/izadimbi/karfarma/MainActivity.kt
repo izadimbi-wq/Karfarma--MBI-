@@ -230,6 +230,9 @@ private fun HomeScreen(
         .collectAsStateWithLifecycle(initialValue = emptyList())
 
     var showAdd by remember { mutableStateOf(false) }
+    var showWorkPicker by remember { mutableStateOf(false) }
+    var workEntryWorker by remember { mutableStateOf<Worker?>(null) }
+    val homeScope = rememberCoroutineScope()
     var selected by remember { mutableStateOf<Worker?>(null) }
     var menuExpanded by remember { mutableStateOf(false) }
     var showAbout by remember { mutableStateOf(false) }
@@ -292,6 +295,10 @@ private fun HomeScreen(
                             DropdownMenuItem(
                                 text = { Text("صفحه اصلی") },
                                 onClick = { menuExpanded = false }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("افزودن کارگر") },
+                                onClick = { menuExpanded = false; showAdd = true }
                             )
                             DropdownMenuItem(
                                 text = { Text("انبار تجهیزات") },
@@ -401,19 +408,6 @@ private fun HomeScreen(
                 style = MaterialTheme.typography.labelSmall
             )
         },
-        floatingActionButton = {
-            ExtendedFloatingActionButton(
-                onClick = { showAdd = true },
-                containerColor = Purple,
-                contentColor = White,
-                text = {
-                    Text("افزودن کارگر", fontWeight = FontWeight.Bold)
-                },
-                icon = {
-                    Text("+", fontWeight = FontWeight.Bold)
-                }
-            )
-        }
     ) { padding ->
 
         LazyColumn(
@@ -496,6 +490,29 @@ private fun HomeScreen(
                         SummaryCard(Modifier.weight(1f), "مانده حساب", money(accountBalance), if (accountBalance >= 0) Green else Red)
                     }
                     Text("مبالغ به تومان هستند.", color = GrayText, style = MaterialTheme.typography.labelSmall)
+                }
+            }
+
+            item {
+                Text("ثبت اطلاعات", color = Navy, fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.titleMedium)
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    HomeActionCard(
+                        modifier = Modifier.weight(1f),
+                        title = "ثبت کارکرد روزانه",
+                        subtitle = "روزانه، نیم‌روز یا ساعتی",
+                        symbol = "◷",
+                        accent = Purple,
+                        onClick = { showWorkPicker = true }
+                    )
+                    HomeActionCard(
+                        modifier = Modifier.weight(1f),
+                        title = "ثبت سوابق مالی",
+                        subtitle = "پرداخت و مساعده",
+                        symbol = "＋",
+                        accent = Green,
+                        onClick = { showFinance = true }
+                    )
                 }
             }
 
@@ -763,9 +780,75 @@ private fun HomeScreen(
         )
     }
 
+    if (showWorkPicker) {
+        AlertDialog(
+            onDismissRequest = { showWorkPicker = false },
+            title = { Text("انتخاب کارگر برای ثبت کارکرد") },
+            text = {
+                if (workers.isEmpty()) Text("ابتدا از منوی سه‌خطی یک کارگر اضافه کنید.")
+                else Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    workers.filter { it.active }.forEach { workerItem ->
+                        TextButton(
+                            onClick = {
+                                workEntryWorker = workerItem
+                                showWorkPicker = false
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("${workerItem.firstName} ${workerItem.lastName}") }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showWorkPicker = false }) { Text("بستن") } }
+        )
+    }
+
+    workEntryWorker?.let { workerItem ->
+        AddWorkEntryDialog(
+            worker = workerItem,
+            onDismiss = { workEntryWorker = null },
+            onSave = { entry ->
+                homeScope.launch { dao.insertWorkEntry(entry) }
+                workEntryWorker = null
+            }
+        )
+    }
+
     selected?.let { worker ->
         WorkerDetailsDialog(worker, dao) {
             selected = null
+        }
+    }
+}
+
+@Composable
+private fun HomeActionCard(
+    modifier: Modifier,
+    title: String,
+    subtitle: String,
+    symbol: String,
+    accent: Color,
+    onClick: () -> Unit
+) {
+    Card(
+        modifier = modifier.clickable(onClick = onClick),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = White),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(13.dp),
+            verticalArrangement = Arrangement.spacedBy(7.dp)
+        ) {
+            Box(
+                modifier = Modifier.size(34.dp).clip(RoundedCornerShape(10.dp)).background(accent.copy(alpha = .12f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(symbol, color = accent, fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.titleLarge)
+            }
+            Text(title, color = Navy, fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.titleSmall)
+            Text(subtitle, color = GrayText, style = MaterialTheme.typography.labelSmall)
         }
     }
 }
