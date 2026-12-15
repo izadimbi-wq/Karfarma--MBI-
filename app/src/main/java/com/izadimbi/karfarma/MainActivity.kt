@@ -192,6 +192,7 @@ private fun HomeScreen(
         }
     }
 
+    var showEquipment by remember { mutableStateOf(false) }
     var showFinance by remember { mutableStateOf(false) }
     var showReports by remember { mutableStateOf(false) }
     var workerQuery by remember { mutableStateOf("") }
@@ -222,6 +223,13 @@ private fun HomeScreen(
                             DropdownMenuItem(
                                 text = { Text("صفحه اصلی") },
                                 onClick = { menuExpanded = false }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("انبار تجهیزات") },
+                                onClick = {
+                                    menuExpanded = false
+                                    showEquipment = true
+                                }
                             )
                             DropdownMenuItem(
                                 text = { Text("امور مالی و پرداخت‌ها") },
@@ -550,6 +558,13 @@ private fun HomeScreen(
         ) {
             showSettings = false
         }
+    }
+
+    if (showEquipment) {
+        EquipmentInventoryDialog(
+            dao = dao,
+            onDismiss = { showEquipment = false }
+        )
     }
 
     if (showFinance) {
@@ -2566,4 +2581,212 @@ private fun FinanceOverviewDialog(
             }
         )
     }
+}
+
+
+@Composable
+private fun EquipmentInventoryDialog(
+    dao: AppDao,
+    onDismiss: () -> Unit
+) {
+    val items by dao.observeEquipmentItems().collectAsStateWithLifecycle(initialValue = emptyList())
+    val movements by dao.observeEquipmentMovements().collectAsStateWithLifecycle(initialValue = emptyList())
+    val scope = rememberCoroutineScope()
+    var showAdd by remember { mutableStateOf(false) }
+    var movementTarget by remember { mutableStateOf<EquipmentItem?>(null) }
+    var movementType by remember { mutableStateOf("OUT") }
+    var showHistory by remember { mutableStateOf(false) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("انبار تجهیزات کارگاه", fontWeight = FontWeight.Bold) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = { showAdd = true }, modifier = Modifier.weight(1f)) {
+                        Text("ثبت وسیله جدید")
+                    }
+                    OutlinedButton(onClick = { showHistory = !showHistory }, modifier = Modifier.weight(1f)) {
+                        Text(if (showHistory) "فهرست موجودی" else "سوابق ورود و خروج")
+                    }
+                }
+                if (showHistory) {
+                    if (movements.isEmpty()) {
+                        Text("هنوز ورود یا خروجی ثبت نشده است.", color = GrayText)
+                    } else {
+                        LazyColumn(modifier = Modifier.heightIn(max = 390.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                            items(movements, key = { it.id }) { movement ->
+                                val itemName = items.firstOrNull { it.id == movement.equipmentId }?.name ?: "وسیله حذف‌شده"
+                                Card(colors = CardDefaults.cardColors(containerColor = Background)) {
+                                    Column(Modifier.fillMaxWidth().padding(10.dp)) {
+                                        Text(itemName, fontWeight = FontWeight.Bold, color = Navy)
+                                        Text(
+                                            "${if (movement.movementType == "IN") "ورود" else "خروج"}: ${movement.quantity} | تاریخ: ${movement.dateJalali}",
+                                            color = if (movement.movementType == "IN") Green else Red
+                                        )
+                                        if (movement.receiver.isNotBlank()) Text("تحویل‌گیرنده: ${movement.receiver}")
+                                        if (movement.reason.isNotBlank()) Text("علت: ${movement.reason}")
+                                        if (movement.note.isNotBlank()) Text("توضیحات: ${movement.note}")
+                                    }
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    if (items.isEmpty()) {
+                        Text("هنوز وسیله‌ای در انبار ثبت نشده است.", color = GrayText)
+                    } else {
+                        LazyColumn(modifier = Modifier.heightIn(max = 390.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items(items, key = { it.id }) { item ->
+                                Card(colors = CardDefaults.cardColors(containerColor = Background)) {
+                                    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        Text(item.name, fontWeight = FontWeight.Bold, color = Navy)
+                                        Text("دسته: ${item.category.ifBlank { "عمومی" }} | موجودی: ${item.quantity} ${item.unit}")
+                                        if (item.minimumQuantity > 0) {
+                                            Text(
+                                                if (item.quantity <= item.minimumQuantity) "هشدار: موجودی به حداقل رسیده است" else "حداقل موجودی: ${item.minimumQuantity}",
+                                                color = if (item.quantity <= item.minimumQuantity) Red else GrayText
+                                            )
+                                        }
+                                        if (item.description.isNotBlank()) Text(item.description, color = GrayText)
+                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            OutlinedButton(onClick = { movementTarget = item; movementType = "IN" }, modifier = Modifier.weight(1f)) {
+                                                Text("ثبت ورود")
+                                            }
+                                            Button(onClick = { movementTarget = item; movementType = "OUT" }, modifier = Modifier.weight(1f), enabled = item.quantity > 0) {
+                                                Text("ثبت خروج")
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("بستن") } }
+    )
+
+    if (showAdd) {
+        AddEquipmentDialog(
+            onDismiss = { showAdd = false },
+            onSave = { item ->
+                scope.launch { dao.insertEquipmentItem(item) }
+                showAdd = false
+            }
+        )
+    }
+    movementTarget?.let { item ->
+        EquipmentMovementDialog(
+            item = item,
+            movementType = movementType,
+            onDismiss = { movementTarget = null },
+            onSave = { movement ->
+                scope.launch {
+                    val delta = if (movement.movementType == "IN") movement.quantity else -movement.quantity
+                    val changed = dao.changeEquipmentQuantity(item.id, delta)
+                    if (changed > 0) dao.insertEquipmentMovement(movement)
+                }
+                movementTarget = null
+            }
+        )
+    }
+}
+
+@Composable
+private fun AddEquipmentDialog(
+    onDismiss: () -> Unit,
+    onSave: (EquipmentItem) -> Unit
+) {
+    var name by remember { mutableStateOf("") }
+    var category by remember { mutableStateOf("") }
+    var unit by remember { mutableStateOf("عدد") }
+    var quantity by remember { mutableStateOf("0") }
+    var minimum by remember { mutableStateOf("0") }
+    var description by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("ثبت وسیله یا تجهیزات") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                OutlinedTextField(name, { name = it }, label = { Text("نام وسیله *") }, singleLine = true)
+                OutlinedTextField(category, { category = it }, label = { Text("دسته‌بندی") }, singleLine = true)
+                OutlinedTextField(unit, { unit = it }, label = { Text("واحد شمارش (عدد، متر، بسته و...)") }, singleLine = true)
+                OutlinedTextField(quantity, { quantity = it.toEnglishDigits().filter(Char::isDigit) }, label = { Text("موجودی اولیه") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
+                OutlinedTextField(minimum, { minimum = it.toEnglishDigits().filter(Char::isDigit) }, label = { Text("حداقل موجودی برای هشدار") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
+                OutlinedTextField(description, { description = it }, label = { Text("مشخصات و توضیحات") }, minLines = 2)
+            }
+        },
+        confirmButton = {
+            Button(onClick = {
+                if (name.isNotBlank()) onSave(
+                    EquipmentItem(
+                        name = name.trim(),
+                        category = category.trim(),
+                        unit = unit.trim().ifBlank { "عدد" },
+                        quantity = quantity.toIntOrNull() ?: 0,
+                        minimumQuantity = minimum.toIntOrNull() ?: 0,
+                        description = description.trim()
+                    )
+                )
+            }, enabled = name.isNotBlank()) { Text("ذخیره") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("انصراف") } }
+    )
+}
+
+@Composable
+private fun EquipmentMovementDialog(
+    item: EquipmentItem,
+    movementType: String,
+    onDismiss: () -> Unit,
+    onSave: (EquipmentMovement) -> Unit
+) {
+    var quantity by remember { mutableStateOf("1") }
+    var date by remember { mutableStateOf(todayJalali()) }
+    var receiver by remember { mutableStateOf("") }
+    var reason by remember { mutableStateOf("") }
+    var note by remember { mutableStateOf("") }
+    val amount = quantity.toEnglishDigits().toIntOrNull() ?: 0
+    val isOut = movementType == "OUT"
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(if (isOut) "ثبت خروج از انبار" else "ثبت ورود به انبار") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                Text("وسیله: ${item.name} | موجودی فعلی: ${item.quantity} ${item.unit}", fontWeight = FontWeight.Bold)
+                OutlinedTextField(quantity, { quantity = it.toEnglishDigits().filter(Char::isDigit) }, label = { Text("تعداد *") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
+                OutlinedTextField(date, { date = it }, label = { Text("تاریخ شمسی") }, singleLine = true)
+                if (isOut) {
+                    OutlinedTextField(receiver, { receiver = it }, label = { Text("نام تحویل‌گیرنده") }, singleLine = true)
+                    OutlinedTextField(reason, { reason = it }, label = { Text("علت خروج / محل مصرف") }, singleLine = true)
+                } else {
+                    OutlinedTextField(receiver, { receiver = it }, label = { Text("تحویل‌دهنده / تأمین‌کننده") }, singleLine = true)
+                    OutlinedTextField(reason, { reason = it }, label = { Text("علت ورود") }, singleLine = true)
+                }
+                OutlinedTextField(note, { note = it }, label = { Text("توضیحات") }, minLines = 2)
+                if (isOut && amount > item.quantity) Text("تعداد خروج نباید از موجودی بیشتر باشد.", color = Red)
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    onSave(
+                        EquipmentMovement(
+                            equipmentId = item.id,
+                            movementType = movementType,
+                            quantity = amount,
+                            dateJalali = date.trim(),
+                            receiver = receiver.trim(),
+                            reason = reason.trim(),
+                            note = note.trim()
+                        )
+                    )
+                },
+                enabled = amount > 0 && date.isNotBlank() && (!isOut || amount <= item.quantity)
+            ) { Text("ثبت نهایی") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("انصراف") } }
+    )
 }
