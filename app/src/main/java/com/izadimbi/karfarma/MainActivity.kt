@@ -8,6 +8,7 @@ import android.graphics.Bitmap
 import android.graphics.Paint
 import android.graphics.pdf.PdfDocument
 import android.content.Context
+import android.widget.Toast
 import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextDirectionHeuristics
@@ -24,6 +25,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -224,6 +226,7 @@ private fun HomeScreen(
     workshopLogoUri: String,
     onWorkshopNameChange: (String) -> Unit,
     onWorkshopLogoChange: (String) -> Unit,
+    onBackup: () -> Unit,
     onInsert: (Worker) -> Unit
 ) {
     val workers by dao.observeWorkers()
@@ -305,6 +308,13 @@ private fun HomeScreen(
                                 onClick = {
                                     menuExpanded = false
                                     showEquipment = true
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("پشتیبان‌گیری اطلاعات") },
+                                onClick = {
+                                    menuExpanded = false
+                                    onBackup()
                                 }
                             )
                             DropdownMenuItem(
@@ -1104,6 +1114,33 @@ class MainActivity : ComponentActivity() {
                         onWorkshopLogoChange = {
                             workshopLogoUri = it
                             prefs.edit().putString("workshop_logo_uri", it).apply()
+                        },
+                        onBackup = {
+                            if (!backupBusy) {
+                                backupBusy = true
+                                lifecycleScope.launch {
+                                    try {
+                                        val file = createLocalBackup(this@MainActivity)
+                                        prefs.edit()
+                                            .putString("last_backup_file", file.absolutePath)
+                                            .putLong("last_backup_time", System.currentTimeMillis())
+                                            .apply()
+                                        Toast.makeText(
+                                            this@MainActivity,
+                                            "نسخه پشتیبان ذخیره شد: ${file.name}",
+                                            Toast.LENGTH_LONG
+                                        ).show()
+                                    } catch (e: Exception) {
+                                        Toast.makeText(
+                                            this@MainActivity,
+                                            "تهیه پشتیبان ناموفق بود: ${e.message ?: "خطای نامشخص"}",
+                                            Toast.LENGTH_LONG
+                                        ).show()
+                                    } finally {
+                                        backupBusy = false
+                                    }
+                                }
+                            }
                         },
                         onInsert = { worker ->
                             lifecycleScope.launch {
