@@ -175,6 +175,12 @@ private fun HomeScreen(
     var showSettings by remember { mutableStateOf(false) }
 
     var showFinance by remember { mutableStateOf(false) }
+    var showReports by remember { mutableStateOf(false) }
+    var workerQuery by remember { mutableStateOf("") }
+    val filteredWorkers = workers.filter {
+        "${it.firstName} ${it.lastName}".contains(workerQuery.trim(), ignoreCase = true) ||
+            it.phone.contains(workerQuery.trim())
+    }
     val activeCount = workers.count { it.active }
 
     Scaffold(
@@ -204,6 +210,13 @@ private fun HomeScreen(
                                 onClick = {
                                     menuExpanded = false
                                     showFinance = true
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("گزارش‌ها") },
+                                onClick = {
+                                    menuExpanded = false
+                                    showReports = true
                                 }
                             )
                             DropdownMenuItem(
@@ -345,6 +358,18 @@ private fun HomeScreen(
             }
 
             item {
+                OutlinedTextField(
+                    value = workerQuery,
+                    onValueChange = { workerQuery = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    label = { Text("جست‌وجوی نام یا شماره تماس کارگر") },
+                    leadingIcon = { Text("⌕", color = GrayText) },
+                    shape = RoundedCornerShape(14.dp)
+                )
+            }
+
+            item {
                 Column(
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
@@ -389,7 +414,7 @@ private fun HomeScreen(
                     }
                 }
             } else {
-                items(workers, key = { it.id }) { worker ->
+                items(filteredWorkers, key = { it.id }) { worker ->
                     Card(
                         onClick = { selected = worker },
                         modifier = Modifier.fillMaxWidth(),
@@ -484,6 +509,14 @@ private fun HomeScreen(
             workers = workers,
             dao = dao,
             onDismiss = { showFinance = false }
+        )
+    }
+
+    if (showReports) {
+        ReportsDialog(
+            workers = workers,
+            dao = dao,
+            onDismiss = { showReports = false }
         )
     }
 
@@ -2066,6 +2099,122 @@ private fun PaymentHistoryDialog(
         }
     )
 }
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ReportsDialog(
+    workers: List<Worker>,
+    dao: AppDao,
+    onDismiss: () -> Unit
+) {
+    val entries by dao.observeAllWorkEntries().collectAsStateWithLifecycle(initialValue = emptyList())
+    val payments by dao.observeAllPayments().collectAsStateWithLifecycle(initialValue = emptyList())
+    val advances by dao.observeAllAdvances().collectAsStateWithLifecycle(initialValue = emptyList())
+    var fromDate by remember { mutableStateOf("1405/01/01") }
+    var toDate by remember { mutableStateOf("1405/12/29") }
+    var selectedWorker by remember { mutableStateOf<Worker?>(null) }
+    var error by remember { mutableStateOf("") }
+    var expanded by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+
+    val pdfLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/pdf")
+    ) { uri ->
+        if (uri != null) {
+            val from = fromDate.toEnglishDigits().trim()
+            val to = toDate.toEnglishDigits().trim()
+            val targetWorkers = selectedWorker?.let { listOf(it) } ?: workers
+            val reportLines = buildList {
+                add("بازه گزارش: $from تا $to")
+                add(if (selectedWorker == null) "گزارش همه کارگران" else "گزارش کارگر: ${selectedWorker!!.firstName} ${selectedWorker!!.lastName}")
+                targetWorkers.forEach { worker ->
+                    add(" ")
+                    add("کارگر: ${worker.firstName} ${worker.lastName}")
+                    add("تماس: ${worker.phone} | بیمه: ${if (worker.insured) "بیمه‌شده" else "فاقد بیمه"}")
+                    add("تأهل: ${worker.maritalStatus} | فرزندان: ${worker.childrenCount}")
+                    val we = entries.filter { it.workerId == worker.id && it.dateJalali >= from && it.dateJalali <= to }
+                    val wp = payments.filter { it.workerId == worker.id && it.dateJalali >= from && it.dateJalali <= to }
+                    val wa = advances.filter { it.workerId == worker.id && it.dateJalali >= from && it.dateJalali <= to }
+                    we.forEach { e -> add("کارکرد ${e.dateJalali}: عادی ${e.regularMinutes} دقیقه، اضافه‌کاری ${e.overtimeMinutes} دقیقه، مبلغ ${money(e.regularAmount + e.overtimeAmount)} تومان") }
+                    wp.forEach { p -> add("پرداخت ${p.dateJalali}: ${money(p.amount)} تومان، ${p.method}، پیگیری ${p.trackingCode}") }
+                    wa.forEach { a -> add("مساعده ${a.dateJalali}: ${money(a.amount)} تومان، تسویه تا ${a.dueDateJalali}") }
+                    val earned = we.sumOf { it.regularAmount + it.overtimeAmount }
+                    val paid = wp.sumOf { it.amount }
+                    val advance = wa.sumOf { it.amount }
+                    add("جمع دوره: دستمزد ${money(earned)} | پرداخت ${money(paid)} | مساعده ${money(advance)} | مانده ${money(earned - paid - advance)} تومان")
+                }
+                add("© @Izadimbi")
+            }
+            try { writePersianPdf(context, uri, "گزارش مالی کارگران", reportLines) } catch (_: Exception) { }
+        }
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("گزارش‌ها", fontWeight = FontWeight.Bold) },
+        text = {
+            LazyColumn(
+                modifier = Modifier.heightIn(max = 540.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                item {
+                    Text("گزارش تفصیلی بر اساس بازه تاریخ شمسی")
+                    OutlinedTextField(
+                        value = fromDate, onValueChange = { fromDate = it; error = "" },
+                        label = { Text("از تاریخ") }, modifier = Modifier.fillMaxWidth(), singleLine = true
+                    )
+                    OutlinedTextField(
+                        value = toDate, onValueChange = { toDate = it; error = "" },
+                        label = { Text("تا تاریخ") }, modifier = Modifier.fillMaxWidth(), singleLine = true
+                    )
+                    ExposedDropdownMenuBox(
+                        expanded = expanded,
+                        onExpandedChange = { expanded = !expanded }
+                    ) {
+                        OutlinedTextField(
+                            value = selectedWorker?.let { "${it.firstName} ${it.lastName}" } ?: "همه کارگران",
+                            onValueChange = {}, readOnly = true,
+                            modifier = Modifier.fillMaxWidth().menuAnchor(),
+                            label = { Text("کارگر موردنظر") },
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) }
+                        )
+                        ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                            DropdownMenuItem(text = { Text("همه کارگران") }, onClick = { selectedWorker = null; expanded = false })
+                            workers.forEach { worker ->
+                                DropdownMenuItem(
+                                    text = { Text("${worker.firstName} ${worker.lastName}") },
+                                    onClick = { selectedWorker = worker; expanded = false }
+                                )
+                            }
+                        }
+                    }
+                    if (error.isNotBlank()) Text(error, color = Red)
+                }
+                item {
+                    Button(
+                        onClick = {
+                            val from = fromDate.toEnglishDigits().trim()
+                            val to = toDate.toEnglishDigits().trim()
+                            val pattern = Regex("^14\\d{2}/(0[1-9]|1[0-2])/(0[1-9]|[12]\\d|3[01])$")
+                            when {
+                                !pattern.matches(from) || !pattern.matches(to) -> error = "تاریخ‌ها را به شکل ۱۴۰۵/۰۱/۰۱ وارد کنید."
+                                from > to -> error = "تاریخ شروع نباید بعد از تاریخ پایان باشد."
+                                else -> pdfLauncher.launch(if (selectedWorker == null) "گزارش-همه-کارگران.pdf" else "گزارش-${selectedWorker!!.firstName}.pdf")
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("دریافت گزارش PDF") }
+                    Text(
+                        "گزارش شامل مشخصات کارگر، کارکرد، پرداخت‌ها، مساعده‌ها و مانده حساب است.",
+                        color = GrayText, style = MaterialTheme.typography.bodySmall
+                    )
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("بستن") } }
+    )
+}
+
 @Composable
 private fun FinanceOverviewDialog(
     workers: List<Worker>,
@@ -2153,21 +2302,6 @@ private fun FinanceOverviewDialog(
                 modifier = Modifier.heightIn(max = 520.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                item {
-                    Text("گزارش تفصیلی بر اساس بازه تاریخ شمسی", fontWeight = FontWeight.Bold)
-                    OutlinedTextField(
-                        value = fromDate, onValueChange = { fromDate = it },
-                        label = { Text("از تاریخ") }, modifier = Modifier.fillMaxWidth()
-                    )
-                    OutlinedTextField(
-                        value = toDate, onValueChange = { toDate = it },
-                        label = { Text("تا تاریخ") }, modifier = Modifier.fillMaxWidth()
-                    )
-                    Button(
-                        onClick = { allWorkersPdfLauncher.launch("گزارش-همه-کارگران.pdf") },
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text("دریافت PDF همه کارگران در این بازه") }
-                }
                 item {
                     Card(
                         colors = CardDefaults.cardColors(
