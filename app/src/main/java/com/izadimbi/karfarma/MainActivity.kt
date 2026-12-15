@@ -129,16 +129,22 @@ val allPayments by dao.observeAllPayments()
                                 onClick = { menuExpanded = false }
                             )
 
-                            DropdownMenuItem(
-                                text = { Text("درباره برنامه") },
-                                onClick = {
-                                    menuExpanded = false
-                                    showAbout = true
-                                }
-                            )
-                        }
-                    }
-                },
+                            
+DropdownMenuItem(
+    text = { Text("صفحه اصلی") },
+    onClick = {
+        menuExpanded = false
+    }
+)
+
+DropdownMenuItem(
+    text = { Text("مدیریت مالی") },
+    onClick = {
+        menuExpanded = false
+        showFinance = true
+    }
+)
+
                 title = {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
