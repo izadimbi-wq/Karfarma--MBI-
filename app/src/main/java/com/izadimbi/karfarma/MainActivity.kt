@@ -472,7 +472,7 @@ private fun HomeScreen(
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                         SummaryCard(Modifier.weight(1f), "مساعده", money(totalAdvances), Red)
-                        SummaryCard(Modifier.weight(1f), "مانده حساب", money(accountBalance), if (accountBalance >= 0) Teal else Red)
+                        SummaryCard(Modifier.weight(1f), "مانده حساب", money(accountBalance), if (accountBalance >= 0) Green else Red)
                     }
                     Text("مبالغ به تومان هستند.", color = GrayText, style = MaterialTheme.typography.labelSmall)
                 }
