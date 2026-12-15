@@ -775,26 +775,27 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun AddWorkerDialog(
     onDismiss: () -> Unit,
-    onSave: (Worker) -> Unit
+    onSave: (Worker) -> Unit,
+    existingWorker: Worker? = null
 ) {
-    var first by remember { mutableStateOf("") }
-    var last by remember { mutableStateOf("") }
-    var phone by remember { mutableStateOf("") }
-    var account by remember { mutableStateOf("") }
-    var card by remember { mutableStateOf("") }
-    var skills by remember { mutableStateOf("") }
-    var wage by remember { mutableStateOf("") }
-    var overtime by remember { mutableStateOf("") }
-    var insured by remember { mutableStateOf(false) }
-    var maritalStatus by remember { mutableStateOf("مجرد") }
-    var childrenCount by remember { mutableStateOf("0") }
-    var address by remember { mutableStateOf("") }
-    var contractDuration by remember { mutableStateOf("") }
-    var contractNumber by remember { mutableStateOf("") }
+    var first by remember(existingWorker?.id) { mutableStateOf(existingWorker?.firstName ?: "") }
+    var last by remember(existingWorker?.id) { mutableStateOf(existingWorker?.lastName ?: "") }
+    var phone by remember(existingWorker?.id) { mutableStateOf(existingWorker?.phone ?: "") }
+    var account by remember(existingWorker?.id) { mutableStateOf(existingWorker?.accountNumber ?: "") }
+    var card by remember(existingWorker?.id) { mutableStateOf(existingWorker?.cardNumber ?: "") }
+    var skills by remember(existingWorker?.id) { mutableStateOf(existingWorker?.skills ?: "") }
+    var wage by remember(existingWorker?.id) { mutableStateOf(existingWorker?.dailyWage?.toString() ?: "") }
+    var overtime by remember(existingWorker?.id) { mutableStateOf(existingWorker?.defaultOvertimeHourlyRate?.toString() ?: "") }
+    var insured by remember(existingWorker?.id) { mutableStateOf(existingWorker?.insured ?: false) }
+    var maritalStatus by remember(existingWorker?.id) { mutableStateOf(existingWorker?.maritalStatus ?: "مجرد") }
+    var childrenCount by remember(existingWorker?.id) { mutableStateOf(existingWorker?.childrenCount?.toString() ?: "0") }
+    var address by remember(existingWorker?.id) { mutableStateOf(existingWorker?.address ?: "") }
+    var contractDuration by remember(existingWorker?.id) { mutableStateOf(existingWorker?.contractDuration ?: "") }
+    var contractNumber by remember(existingWorker?.id) { mutableStateOf(existingWorker?.contractNumber ?: "") }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("ثبت کارگر جدید") },
+        title = { Text(if (existingWorker == null) "ثبت کارگر جدید" else "ویرایش اطلاعات کارگر") },
         text = {
             LazyColumn(
                 Modifier.heightIn(max = 470.dp),
@@ -927,6 +928,7 @@ private fun AddWorkerDialog(
                 onClick = {
                     onSave(
                         Worker(
+                            id = existingWorker?.id ?: 0L,
                             firstName = first.trim(),
                             lastName = last.trim(),
                             phone = phone,
@@ -941,7 +943,10 @@ private fun AddWorkerDialog(
                             childrenCount = childrenCount.toEnglishDigits().toIntOrNull() ?: 0,
                             address = address.trim(),
                             contractDuration = contractDuration.trim(),
-                            contractNumber = contractNumber.trim()
+                            contractNumber = contractNumber.trim(),
+                            active = existingWorker?.active ?: true,
+                            createdAt = existingWorker?.createdAt ?: System.currentTimeMillis(),
+                            photoUri = existingWorker?.photoUri ?: ""
                         )
                     )
                 }
@@ -1017,6 +1022,7 @@ private fun WorkerDetailsDialog(
         }
     }
 
+    var showEditWorker by remember { mutableStateOf(false) }
     var showWorkEntry by remember { mutableStateOf(false) }
     var showPayments by remember { mutableStateOf(false) }
     var showAdvance by remember { mutableStateOf(false) }
@@ -1045,6 +1051,11 @@ private fun WorkerDetailsDialog(
                     "وضعیت بیمه: ${if (worker.insured) "بیمه‌شده" else "فاقد بیمه"}",
                     color = if (worker.insured) Green else Red
                 )
+
+                OutlinedButton(
+                    onClick = { showEditWorker = true },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("ویرایش اطلاعات کارگر") }
 
                 HorizontalDivider()
 
@@ -1145,6 +1156,17 @@ private fun WorkerDetailsDialog(
             TextButton(onClick = onDismiss) { Text("بستن") }
         }
     )
+
+    if (showEditWorker) {
+        AddWorkerDialog(
+            existingWorker = worker,
+            onDismiss = { showEditWorker = false },
+            onSave = { updated ->
+                scope.launch { dao.updateWorker(updated) }
+                showEditWorker = false
+            }
+        )
+    }
 
     if (showWorkEntry) {
         AddWorkEntryDialog(
