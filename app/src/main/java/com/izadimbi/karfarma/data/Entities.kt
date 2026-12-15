@@ -19,7 +19,33 @@ data class Worker(
 
     // وضعیت بیمه: false = فاقد بیمه، true = بیمه‌شده
     // کارگران قبلی پس از مهاجرت به‌صورت پیش‌فرض فاقد بیمه هستند.
-    val insured: Boolean = false
+    val insured: Boolean = false,
+    val maritalStatus: String = "نامشخص",
+    val childrenCount: Int = 0,
+    val address: String = "",
+    val contractDuration: String = "",
+    val contractNumber: String = "",
+    val photoUri: String = ""
+)
+
+@Entity(tableName = "worker_advances")
+data class WorkerAdvance(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val workerId: Long,
+    val dateJalali: String,
+    val amount: Long,
+    val dueDateJalali: String = "",
+    val note: String = "",
+    val createdAt: Long = System.currentTimeMillis()
+)
+
+@Entity(tableName = "worker_documents")
+data class WorkerDocument(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val workerId: Long,
+    val title: String,
+    val uri: String,
+    val createdAt: Long = System.currentTimeMillis()
 )
 
 @Entity(tableName = "work_entries")
