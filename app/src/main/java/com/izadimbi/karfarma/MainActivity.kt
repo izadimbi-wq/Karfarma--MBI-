@@ -2556,9 +2556,9 @@ private fun ReportsDialog(
                     add("## کارگر: ${worker.firstName} ${worker.lastName}")
                     add("تماس: ${worker.phone} | بیمه: ${if (worker.insured) "بیمه‌شده" else "فاقد بیمه"}")
                     add("تأهل: ${worker.maritalStatus} | فرزندان: ${worker.childrenCount}")
-                    val we = entries.filter { it.workerId == worker.id && it.dateJalali >= from && it.dateJalali <= to }
-                    val wp = payments.filter { it.workerId == worker.id && it.dateJalali >= from && it.dateJalali <= to }
-                    val wa = advances.filter { it.workerId == worker.id && it.dateJalali >= from && it.dateJalali <= to }
+                    val we = entries.filter { it.workerId == worker.id && it.dateJalali >= from && it.dateJalali <= to }.sortedBy { it.dateJalali }
+                    val wp = payments.filter { it.workerId == worker.id && it.dateJalali >= from && it.dateJalali <= to }.sortedBy { it.dateJalali }
+                    val wa = advances.filter { it.workerId == worker.id && it.dateJalali >= from && it.dateJalali <= to }.sortedBy { it.dateJalali }
                     we.forEach { e -> add("ROW|کارکرد ${e.dateJalali}: عادی ${e.regularMinutes} دقیقه، اضافه‌کاری ${e.overtimeMinutes} دقیقه، مبلغ ${money(e.regularAmount + e.overtimeAmount)} تومان") }
                     wp.forEach { p -> add("ROW|پرداخت ${p.dateJalali}: ${money(p.amount)} تومان، ${p.method}، پیگیری ${p.trackingCode}") }
                     wa.forEach { a -> add("ROW|مساعده ${a.dateJalali}: ${money(a.amount)} تومان، تسویه تا ${a.dueDateJalali}") }
@@ -2671,9 +2671,9 @@ private fun FinanceOverviewDialog(
                     add("## کارگر: ${worker.firstName} ${worker.lastName}")
                     add("تماس: ${worker.phone} | بیمه: ${if (worker.insured) "بیمه‌شده" else "فاقد بیمه"}")
                     add("تأهل: ${worker.maritalStatus} | فرزندان: ${worker.childrenCount}")
-                    val workerEntries = entries.filter { it.workerId == worker.id && it.dateJalali >= from && it.dateJalali <= to }
-                    val workerPayments = payments.filter { it.workerId == worker.id && it.dateJalali >= from && it.dateJalali <= to }
-                    val workerAdvances = advances.filter { it.workerId == worker.id && it.dateJalali >= from && it.dateJalali <= to }
+                    val workerEntries = entries.filter { it.workerId == worker.id && it.dateJalali >= from && it.dateJalali <= to }.sortedBy { it.dateJalali }
+                    val workerPayments = payments.filter { it.workerId == worker.id && it.dateJalali >= from && it.dateJalali <= to }.sortedBy { it.dateJalali }
+                    val workerAdvances = advances.filter { it.workerId == worker.id && it.dateJalali >= from && it.dateJalali <= to }.sortedBy { it.dateJalali }
                     workerEntries.forEach { e ->
                         add("ROW|کارکرد ${e.dateJalali}: عادی ${e.regularMinutes} دقیقه، اضافه‌کاری ${e.overtimeMinutes} دقیقه، مبلغ ${money(e.regularAmount + e.overtimeAmount)} تومان")
                     }
