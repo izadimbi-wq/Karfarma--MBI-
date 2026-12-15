@@ -246,6 +246,17 @@ private fun HomeScreen(
             it.phone.contains(workerQuery.trim())
     }
     val activeCount = workers.count { it.active }
+    val allEntries by dao.observeAllWorkEntries().collectAsStateWithLifecycle(initialValue = emptyList())
+    val allPayments by dao.observeAllPayments().collectAsStateWithLifecycle(initialValue = emptyList())
+    val allAdvances by dao.observeAllAdvances().collectAsStateWithLifecycle(initialValue = emptyList())
+    val equipmentItems by dao.observeEquipmentItems().collectAsStateWithLifecycle(initialValue = emptyList())
+    val totalEarned = allEntries.sumOf { it.regularAmount + it.overtimeAmount }
+    val totalPaid = allPayments.sumOf { it.amount }
+    val totalAdvances = allAdvances.sumOf { it.amount }
+    val accountBalance = totalEarned - totalPaid - totalAdvances
+    val lowStockCount = equipmentItems.count { it.minimumQuantity > 0 && it.quantity <= it.minimumQuantity }
+    val recentPayments = allPayments.sortedByDescending { it.createdAt }.take(3)
+    val workerNames = workers.associate { it.id to "${it.firstName} ${it.lastName}" }
 
     Scaffold(
         containerColor = Background,
@@ -444,6 +455,74 @@ private fun HomeScreen(
                         money(activeCount.toLong()),
                         Green
                     )
+                }
+            }
+
+            item {
+                Text(
+                    "خلاصه مالی کارگاه",
+                    color = Navy,
+                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.titleLarge
+                )
+                Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                        SummaryCard(Modifier.weight(1f), "دستمزد ثبت‌شده", money(totalEarned), Purple)
+                        SummaryCard(Modifier.weight(1f), "پرداخت‌شده", money(totalPaid), Green)
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                        SummaryCard(Modifier.weight(1f), "مساعده", money(totalAdvances), Red)
+                        SummaryCard(Modifier.weight(1f), "مانده حساب", money(accountBalance), if (accountBalance >= 0) Teal else Red)
+                    }
+                    Text("مبالغ به تومان هستند.", color = GrayText, style = MaterialTheme.typography.labelSmall)
+                }
+            }
+
+            item {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(18.dp),
+                    colors = CardDefaults.cardColors(containerColor = White)
+                ) {
+                    Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("وضعیت انبار تجهیزات", color = Navy, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                            TextButton(onClick = { showEquipment = true }) { Text("مشاهده انبار") }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text("اقلام ثبت‌شده: ${equipmentItems.size}", color = GrayText)
+                            Text("نیازمند تأمین: $lowStockCount", color = if (lowStockCount > 0) Red else Green)
+                        }
+                    }
+                }
+            }
+
+            item {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(18.dp),
+                    colors = CardDefaults.cardColors(containerColor = White)
+                ) {
+                    Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("آخرین پرداخت‌ها", color = Navy, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                            TextButton(onClick = { showFinance = true }) { Text("امور مالی") }
+                        }
+                        if (recentPayments.isEmpty()) {
+                            Text("هنوز پرداختی ثبت نشده است.", color = GrayText, style = MaterialTheme.typography.bodySmall)
+                        } else {
+                            recentPayments.forEach { payment ->
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(workerNames[payment.workerId] ?: "کارگر حذف‌شده", color = Navy, fontWeight = FontWeight.Medium)
+                                        Text("${payment.dateJalali} | ${payment.method}", color = GrayText, style = MaterialTheme.typography.labelSmall)
+                                    }
+                                    Text("${money(payment.amount)} تومان", color = Green, fontWeight = FontWeight.Bold)
+                                }
+                                HorizontalDivider(color = Background)
+                            }
+                        }
+                    }
                 }
             }
 
