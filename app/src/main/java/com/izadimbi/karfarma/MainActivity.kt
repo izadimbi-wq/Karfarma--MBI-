@@ -191,6 +191,15 @@ private fun money(value: Long): String =
 
 private fun pdfMoney(value: Long): String = "\u200E${money(value)}\u200E"
 
+private fun attendanceType(minutes: Int): String = when (minutes) {
+    480 -> "روز کامل"
+    240 -> "نیم‌روز"
+    else -> "ساعتی"
+}
+
+private fun dayEquivalent(minutes: Int): String =
+    NumberFormat.getNumberInstance(Locale("fa", "IR")).format(minutes / 480.0)
+
 private fun String.toEnglishDigits(): String {
     val fa = "۰۱۲۳۴۵۶۷۸۹"
     val ar = "٠١٢٣٤٥٦٧٨٩"
@@ -1260,7 +1269,7 @@ private fun WorkerDetailsDialog(
                 add(" ")
                 add("## سوابق کارکرد")
                 entries.forEach { e ->
-                    add("${e.dateJalali} | کار عادی: ${e.regularMinutes} دقیقه | اضافه‌کاری: ${e.overtimeMinutes} دقیقه")
+                    add("${e.dateJalali} | ${attendanceType(e.regularMinutes)} | معادل روز: ${dayEquivalent(e.regularMinutes)} | کار عادی: ${e.regularMinutes} دقیقه | اضافه‌کاری: ${e.overtimeMinutes} دقیقه")
                     add("دستمزد: ${money(e.regularAmount + e.overtimeAmount)} تومان")
                     if (e.note.isNotBlank()) add("توضیحات: ${e.note}")
                 }
@@ -1405,6 +1414,7 @@ private fun WorkerDetailsDialog(
                             ) {
                                 Column(Modifier.padding(10.dp)) {
                                     Text(entry.dateJalali, fontWeight = FontWeight.Bold)
+                                    Text("نوع کارکرد: ${attendanceType(entry.regularMinutes)} | معادل روز: ${dayEquivalent(entry.regularMinutes)}")
                                     Text("کار عادی: ${entry.regularMinutes / 60} ساعت و ${entry.regularMinutes % 60} دقیقه")
                                     Text("اضافه‌کاری: ${entry.overtimeMinutes / 60} ساعت و ${entry.overtimeMinutes % 60} دقیقه")
                                     Text("دستمزد عادی: ${money(entry.regularAmount)} تومان")
@@ -2730,7 +2740,7 @@ private fun ReportsDialog(
                     val we = entries.filter { it.workerId == worker.id && it.dateJalali >= from && it.dateJalali <= to }.sortedBy { it.dateJalali }
                     val wp = payments.filter { it.workerId == worker.id && it.dateJalali >= from && it.dateJalali <= to }.sortedBy { it.dateJalali }
                     val wa = advances.filter { it.workerId == worker.id && it.dateJalali >= from && it.dateJalali <= to }.sortedBy { it.dateJalali }
-                    we.forEach { e -> add("ROW|کارکرد ${e.dateJalali}: عادی ${e.regularMinutes} دقیقه، اضافه‌کاری ${e.overtimeMinutes} دقیقه، مبلغ ${money(e.regularAmount + e.overtimeAmount)} تومان") }
+                    we.forEach { e -> add("ROW|کارکرد ${e.dateJalali}: ${attendanceType(e.regularMinutes)}، معادل روز ${dayEquivalent(e.regularMinutes)}، عادی ${e.regularMinutes} دقیقه، اضافه‌کاری ${e.overtimeMinutes} دقیقه، مبلغ ${pdfMoney(e.regularAmount + e.overtimeAmount)} تومان") }
                     wp.forEach { p -> add("ROW|پرداخت ${p.dateJalali}: ${money(p.amount)} تومان، ${p.method}، پیگیری ${p.trackingCode}") }
                     wa.forEach { a -> add("ROW|مساعده ${a.dateJalali}: ${money(a.amount)} تومان، تسویه تا ${a.dueDateJalali}") }
                     val earned = we.sumOf { it.regularAmount + it.overtimeAmount }
