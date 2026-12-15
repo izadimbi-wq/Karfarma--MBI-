@@ -110,5 +110,17 @@ app.use((err, _req, res, _next) => {
   res.status(500).json({ error: "internal_error" });
 });
 
-const port = Number(process.env.PORT || 8080);
-app.listen(port, () => console.log("Karfarma MBI license service listening on " + port));
+const port = Number(process.env.PORT || 10000);
+if (!process.env.LICENSE_PRIVATE_KEY) {
+  console.error("LICENSE_PRIVATE_KEY is required; refusing to start without token signing.");
+  process.exit(1);
+}
+const httpServer = app.listen(port, "0.0.0.0", () =>
+  console.log("Karfarma MBI license service listening on " + port)
+);
+for (const signal of ["SIGTERM", "SIGINT"]) {
+  process.on(signal, () => httpServer.close(() => {
+    db.close();
+    process.exit(0);
+  }));
+}
