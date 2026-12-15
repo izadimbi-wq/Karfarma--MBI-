@@ -1303,6 +1303,7 @@ private fun AddPaymentDialog(
     )
 }
 
+@Composable
 private fun AboutDialog(onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
