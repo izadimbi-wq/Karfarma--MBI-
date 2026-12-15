@@ -1275,7 +1275,7 @@ private fun AddWorkerDialog(
                 item {
                     OutlinedTextField(
                         skills, { skills = it },
-                        label = { Text("مهارت‌ها") },
+                        label = { Text("مهارت / سمت") },
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
@@ -1407,7 +1407,10 @@ private fun WorkerDetailsDialog(
             }
             try {
                 writePersianPdf(context, uri, "گزارش تفصیلی پرونده کارگر", reportLines)
-            } catch (_: Exception) { }
+                Toast.makeText(context, "گزارش PDF با موفقیت ذخیره شد.", Toast.LENGTH_LONG).show()
+            } catch (e: Exception) {
+                Toast.makeText(context, "خطا در ساخت گزارش: " + (e.message ?: "خطای نامشخص"), Toast.LENGTH_LONG).show()
+            }
         }
     }
 
@@ -1438,7 +1441,7 @@ private fun WorkerDetailsDialog(
                 Text("شماره قرارداد: ${worker.contractNumber.ifBlank { "ثبت نشده" }}")
                 Text("شماره حساب: ${worker.accountNumber}")
                 Text("شماره کارت: ${worker.cardNumber}")
-                Text("مهارت‌ها: ${worker.skills}")
+                Text("مهارت / سمت: ${worker.skills}")
                 Text(
                     "وضعیت بیمه: ${if (worker.insured) "بیمه‌شده" else "فاقد بیمه"}",
                     color = if (worker.insured) Green else Red
@@ -2850,9 +2853,11 @@ private fun ReportsDialog(
                     add("## کارگر: ${worker.firstName} ${worker.lastName}")
                     add("تماس: ${worker.phone} | بیمه: ${if (worker.insured) "بیمه‌شده" else "فاقد بیمه"}")
                     add("تأهل: ${worker.maritalStatus} | فرزندان: ${worker.childrenCount}")
-                    val we = entries.filter { it.workerId == worker.id && it.dateJalali >= from && it.dateJalali <= to }.sortedBy { it.dateJalali }
-                    val wp = payments.filter { it.workerId == worker.id && it.dateJalali >= from && it.dateJalali <= to }.sortedBy { it.dateJalali }
-                    val wa = advances.filter { it.workerId == worker.id && it.dateJalali >= from && it.dateJalali <= to }.sortedBy { it.dateJalali }
+                    val we = entries.filter { it.workerId == worker.id && it.dateJalali.toEnglishDigits() >= from && it.dateJalali.toEnglishDigits() <= to }.sortedBy { it.dateJalali }
+                    val wp = payments.filter { it.workerId == worker.id && it.dateJalali.toEnglishDigits() >= from && it.dateJalali.toEnglishDigits() <= to }.sortedBy { it.dateJalali }
+                    val wa = advances.filter { it.workerId == worker.id && it.dateJalali.toEnglishDigits() >= from && it.dateJalali.toEnglishDigits() <= to }.sortedBy { it.dateJalali }
+                    add("تعداد روزهای ثبت‌شده: ${we.size} | تعداد پرداخت‌ها: ${wp.size} | تعداد مساعده‌ها: ${wa.size}")
+                    if (we.isEmpty() && wp.isEmpty() && wa.isEmpty()) add("در این بازه برای این کارگر رکوردی ثبت نشده است.")
                     we.forEach { e -> add("ROW|کارکرد ${e.dateJalali}: ${attendanceType(e.regularMinutes)}، معادل روز ${dayEquivalent(e.regularMinutes)}، عادی ${e.regularMinutes} دقیقه، اضافه‌کاری ${e.overtimeMinutes} دقیقه، مبلغ ${pdfMoney(e.regularAmount + e.overtimeAmount)} تومان") }
                     wp.forEach { p -> add("ROW|پرداخت ${p.dateJalali}: ${money(p.amount)} تومان، ${p.method}، پیگیری ${p.trackingCode}") }
                     wa.forEach { a -> add("ROW|مساعده ${a.dateJalali}: ${money(a.amount)} تومان، تسویه تا ${a.dueDateJalali}") }
@@ -2866,7 +2871,12 @@ private fun ReportsDialog(
                 }
                 add("© @Izadimbi")
             }
-            try { writePersianPdf(context, uri, "گزارش مالی کارگران", reportLines) } catch (_: Exception) { }
+            try {
+                writePersianPdf(context, uri, "گزارش مالی کارگران", reportLines)
+                Toast.makeText(context, "گزارش PDF با موفقیت ذخیره شد.", Toast.LENGTH_LONG).show()
+            } catch (e: Exception) {
+                Toast.makeText(context, "خطا در ساخت گزارش: " + (e.message ?: "خطای نامشخص"), Toast.LENGTH_LONG).show()
+            }
         }
     }
 
@@ -2968,9 +2978,11 @@ private fun FinanceOverviewDialog(
                     add("## کارگر: ${worker.firstName} ${worker.lastName}")
                     add("تماس: ${worker.phone} | بیمه: ${if (worker.insured) "بیمه‌شده" else "فاقد بیمه"}")
                     add("تأهل: ${worker.maritalStatus} | فرزندان: ${worker.childrenCount}")
-                    val workerEntries = entries.filter { it.workerId == worker.id && it.dateJalali >= from && it.dateJalali <= to }.sortedBy { it.dateJalali }
-                    val workerPayments = payments.filter { it.workerId == worker.id && it.dateJalali >= from && it.dateJalali <= to }.sortedBy { it.dateJalali }
-                    val workerAdvances = advances.filter { it.workerId == worker.id && it.dateJalali >= from && it.dateJalali <= to }.sortedBy { it.dateJalali }
+                    val workerEntries = entries.filter { it.workerId == worker.id && it.dateJalali.toEnglishDigits() >= from && it.dateJalali.toEnglishDigits() <= to }.sortedBy { it.dateJalali }
+                    val workerPayments = payments.filter { it.workerId == worker.id && it.dateJalali.toEnglishDigits() >= from && it.dateJalali.toEnglishDigits() <= to }.sortedBy { it.dateJalali }
+                    val workerAdvances = advances.filter { it.workerId == worker.id && it.dateJalali.toEnglishDigits() >= from && it.dateJalali.toEnglishDigits() <= to }.sortedBy { it.dateJalali }
+                    add("تعداد روزهای ثبت‌شده: ${workerEntries.size} | تعداد پرداخت‌ها: ${workerPayments.size} | تعداد مساعده‌ها: ${workerAdvances.size}")
+                    if (workerEntries.isEmpty() && workerPayments.isEmpty() && workerAdvances.isEmpty()) add("در این بازه برای این کارگر رکوردی ثبت نشده است.")
                     workerEntries.forEach { e ->
                         add("ROW|کارکرد ${e.dateJalali}: عادی ${e.regularMinutes} دقیقه، اضافه‌کاری ${e.overtimeMinutes} دقیقه، مبلغ ${money(e.regularAmount + e.overtimeAmount)} تومان")
                     }
@@ -2992,7 +3004,10 @@ private fun FinanceOverviewDialog(
             }
             try {
                 writePersianPdf(context, uri, "گزارش مالی همه کارگران", reportLines)
-            } catch (_: Exception) { }
+                Toast.makeText(context, "گزارش PDF با موفقیت ذخیره شد.", Toast.LENGTH_LONG).show()
+            } catch (e: Exception) {
+                Toast.makeText(context, "خطا در ساخت گزارش: " + (e.message ?: "خطای نامشخص"), Toast.LENGTH_LONG).show()
+            }
         }
     }
 
