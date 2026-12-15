@@ -140,8 +140,10 @@ val allPayments by dao.observeAllPayments()
                                     showAbout = true
                                 }
                             )
-                        }
+                                                }
                     }
+                },
+                
                 title = {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
