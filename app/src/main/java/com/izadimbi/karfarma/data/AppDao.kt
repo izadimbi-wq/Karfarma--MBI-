@@ -121,4 +121,25 @@ fun observeAllPayments(): Flow<List<Payment>>
         fromDate: String,
         toDate: String
     ): Flow<List<Payment>>
+
+    @Query("SELECT * FROM equipment_items ORDER BY name")
+    fun observeEquipmentItems(): Flow<List<EquipmentItem>>
+
+    @Insert
+    suspend fun insertEquipmentItem(item: EquipmentItem): Long
+
+    @Update
+    suspend fun updateEquipmentItem(item: EquipmentItem)
+
+    @Query("UPDATE equipment_items SET quantity = quantity + :change WHERE id = :itemId AND quantity + :change >= 0")
+    suspend fun changeEquipmentQuantity(itemId: Long, change: Int): Int
+
+    @Insert
+    suspend fun insertEquipmentMovement(movement: EquipmentMovement): Long
+
+    @Query("SELECT * FROM equipment_movements ORDER BY id DESC")
+    fun observeEquipmentMovements(): Flow<List<EquipmentMovement>>
+
+    @Query("SELECT * FROM equipment_movements WHERE equipmentId = :itemId ORDER BY id DESC")
+    fun observeEquipmentMovements(itemId: Long): Flow<List<EquipmentMovement>>
 }
