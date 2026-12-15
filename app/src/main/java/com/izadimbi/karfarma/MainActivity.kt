@@ -421,11 +421,11 @@ private fun HomeScreen(
                 .fillMaxSize()
                 .padding(padding),
             contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             item {
                 Card(
-                    shape = RoundedCornerShape(22.dp),
+                    shape = RoundedCornerShape(18.dp),
                     colors = CardDefaults.cardColors(
                         containerColor = Navy
                     )
@@ -433,8 +433,8 @@ private fun HomeScreen(
                     Column(
                         Modifier
                             .fillMaxWidth()
-                            .padding(22.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                            .padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
                         Text(
                             "خوش آمدید",
@@ -505,7 +505,7 @@ private fun HomeScreen(
                     shape = RoundedCornerShape(18.dp),
                     colors = CardDefaults.cardColors(containerColor = White)
                 ) {
-                    Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 11.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text("وضعیت انبار تجهیزات", color = Navy, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                             TextButton(onClick = { showEquipment = true }) { Text("مشاهده انبار") }
@@ -524,7 +524,7 @@ private fun HomeScreen(
                     shape = RoundedCornerShape(18.dp),
                     colors = CardDefaults.cardColors(containerColor = White)
                 ) {
-                    Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 11.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text("آخرین پرداخت‌ها", color = Navy, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                             TextButton(onClick = { showFinance = true }) { Text("امور مالی") }
@@ -660,16 +660,18 @@ private fun HomeScreen(
                                     color = GrayText,
                                     style = MaterialTheme.typography.bodySmall
                                 )
-                                Text(
-                                    if (worker.insured) "بیمه‌شده" else "فاقد بیمه",
-                                    color = if (worker.insured) Green else Red,
-                                    style = MaterialTheme.typography.labelSmall
-                                )
-                                Text(
-                                    if (worker.active) "فعال" else "غیرفعال",
-                                    color = if (worker.active) Green else GrayText,
-                                    style = MaterialTheme.typography.labelSmall
-                                )
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(if (worker.insured) "بیمه دارد" else "بدون بیمه",
+                                        color = if (worker.insured) Green else Red,
+                                        style = MaterialTheme.typography.labelSmall)
+                                    Text("•", color = GrayText, style = MaterialTheme.typography.labelSmall)
+                                    Text(if (worker.active) "فعال" else "غیرفعال",
+                                        color = if (worker.active) Green else GrayText,
+                                        style = MaterialTheme.typography.labelSmall)
+                                }
                             }
 
                             Text(
@@ -777,36 +779,27 @@ private fun SummaryCard(
 ) {
     Card(
         modifier = modifier,
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = White
-        )
+        shape = RoundedCornerShape(14.dp),
+        colors = CardDefaults.cardColors(containerColor = White),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(7.dp)
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 11.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(9.dp)
         ) {
             Box(
-                Modifier
-                    .size(8.dp)
-                    .clip(CircleShape)
-                    .background(accent)
+                Modifier.width(4.dp).height(34.dp)
+                    .clip(RoundedCornerShape(4.dp)).background(accent)
             )
-
-            Text(
-                value,
-                color = Navy,
-                fontWeight = FontWeight.Bold,
-                style = MaterialTheme.typography.headlineSmall
-            )
-
-            Text(
-                title,
-                color = GrayText,
-                style = MaterialTheme.typography.bodySmall
-            )
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                Text(title, color = GrayText, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                Text(value, color = Navy, fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.titleMedium, maxLines = 1)
+            }
         }
     }
 }
