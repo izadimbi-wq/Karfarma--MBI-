@@ -1776,7 +1776,7 @@ private fun AddPaymentDialog(
                                     method = method,
                                     trackingCode = tracking.trim(),
                                     note = note.trim(),
-                                    createdAt = initialEntry?.createdAt ?: System.currentTimeMillis(),
+                                    createdAt = initialPayment?.createdAt ?: System.currentTimeMillis(),
                                     receiptUri = receiptUri
                                 )
                             )
