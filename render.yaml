@@ -1,0 +1,22 @@
+services:
+  - type: web
+    name: karfarma-mbi-license
+    runtime: node
+    plan: starter
+    region: frankfurt
+    rootDir: license-server
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /health
+    autoDeploy: true
+    disk:
+      name: karfarma-license-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: NODE_VERSION
+        value: 20
+      - key: LICENSE_DB
+        value: /var/data/licenses.sqlite
+      - key: LICENSE_PRIVATE_KEY
+        sync: false
