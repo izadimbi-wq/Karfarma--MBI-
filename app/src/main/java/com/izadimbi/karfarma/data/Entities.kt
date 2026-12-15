@@ -74,3 +74,29 @@ data class Payment(
     val note: String = "",
     val createdAt: Long = System.currentTimeMillis()
 )
+
+
+@Entity(tableName = "equipment_items")
+data class EquipmentItem(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    val category: String = "",
+    val unit: String = "عدد",
+    val quantity: Int = 0,
+    val minimumQuantity: Int = 0,
+    val description: String = "",
+    val createdAt: Long = System.currentTimeMillis()
+)
+
+@Entity(tableName = "equipment_movements")
+data class EquipmentMovement(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val equipmentId: Long,
+    val movementType: String,
+    val quantity: Int,
+    val dateJalali: String,
+    val receiver: String = "",
+    val reason: String = "",
+    val note: String = "",
+    val createdAt: Long = System.currentTimeMillis()
+)
