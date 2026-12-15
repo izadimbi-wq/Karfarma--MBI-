@@ -103,6 +103,7 @@ private fun HomeScreen(
     var showAbout by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
 
+    var showFinance by remember { mutableStateOf(false) }
     val activeCount = workers.count { it.active }
 
     Scaffold(
@@ -127,6 +128,13 @@ private fun HomeScreen(
                                 text = { Text("صفحه اصلی") },
                                 onClick = { menuExpanded = false }
                             )
+                            DropdownMenuItem(
+    text = { Text("امور مالی و پرداخت‌ها") },
+    onClick = {
+        menuExpanded = false
+        showFinance = true
+    }
+)
                             DropdownMenuItem(
                                 text = { Text("تنظیمات") },
                                 onClick = {
@@ -391,7 +399,13 @@ private fun HomeScreen(
             showSettings = false
         }
     }
-
+if (showFinance) {
+    FinanceOverviewDialog(
+        workers = workers,
+        dao = dao,
+        onDismiss = { showFinance = false }
+    )
+}
     if (showAbout) {
         AboutDialog {
             showAbout = false
@@ -1000,6 +1014,295 @@ private fun PaymentHistoryDialog(
 }
 
 @Composable
+private fun FinanceOverviewDialog(
+    workers: List<Worker>,
+    dao: AppDao,
+    onDismiss: () -> Unit
+) {
+    val entries by dao.observeAllWorkEntries()
+        .collectAsStateWithLifecycle(initialValue = emptyList())
+
+    val payments by dao.observeAllPayments()
+        .collectAsStateWithLifecycle(initialValue = emptyList())
+
+    var selectedWorker by remember { mutableStateOf<Worker?>(null) }
+    val scope = rememberCoroutineScope()
+
+    val earnedMap = entries.groupBy { it.workerId }
+        .mapValues { (_, list) ->
+            list.sumOf { it.regularAmount + it.overtimeAmount }
+        }
+
+    val paidMap = payments.groupBy { it.workerId }
+        .mapValues { (_, list) ->
+            list.sumOf { it.amount }
+        }
+
+    val totalEarned = earnedMap.values.sum()
+    val totalPaid = paidMap.values.sum()
+    val balance = totalEarned - totalPaid
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text("صورت‌حساب مالی کارگران", fontWeight = FontWeight.Bold)
+        },
+        text = {
+            LazyColumn(
+                modifier = Modifier.heightIn(max = 520.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                item {
+                    Card(
+                        colors = CardDefaults.cardColors(
+                            containerColor = Navy
+                        )
+                    ) {
+                        Column(
+                            Modifier.fillMaxWidth().padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(9.dp)
+                        ) {
+                            Text(
+                                "مجموع دستمزدها: ${money(totalEarned)} تومان",
+                                color = White
+                            )
+                            Text(
+                                "مجموع پرداخت‌ها: ${money(totalPaid)} تومان",
+                                color = White
+                            )
+                            HorizontalDivider(color = White.copy(alpha = .3f))
+                            Text(
+                                if (balance >= 0)
+                                    "مانده طلب کارگران: ${money(balance)} تومان"
+                                else
+                                    "اضافه‌پرداخت: ${money(-balance)} تومان",
+                                color = White,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
+
+                item {
+                    Text(
+                        "جدول مالی به تفکیک کارگر",
+                        color = Purple,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+
+                if (workers.isEmpty()) {
+                    item {
+                        Text("کارگری ثبت نشده است.")
+                    }
+                }
+
+                items(workers, key = { it.id }) { worker ->
+                    val earned = earnedMap[worker.id] ?: 0L
+                    val paid = paidMap[worker.id] ?: 0L
+                    val remaining = earned - paid
+
+                    Card(
+                        colors = CardDefaults.cardColors(
+                            containerColor = Background
+                        ),
+                        shape = RoundedCornerShape(14.dp)
+                    ) {
+                        Column(
+                            Modifier.fillMaxWidth().padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                "${worker.firstName} ${worker.lastName}",
+                                color = Navy,
+                                fontWeight = FontWeight.Bold
+                            )
+
+                            Text("مجموع دستمزد: ${money(earned)} تومان")
+                            Text("مجموع پرداخت: ${money(paid)} تومان")
+
+                            Text(
+                                if (remaining > 0)
+                                    "طلب کارگر: ${money(remaining)} تومان"
+                                else if (remaining < 0)
+                                    "بدهکاری کارگر: ${money(-remaining)} تومان"
+                                else
+                                    "حساب تسویه شده است",
+                                color = when {
+                                    remaining > 0 -> Red
+                                    remaining < 0 -> Green
+                                    else -> GrayText
+                                },
+                                fontWeight = FontWeight.Bold
+                            )
+
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                OutlinedButton(
+                                    onClick = { selectedWorker = worker },
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Text("ثبت پرداخت")
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text("بستن")
+            }
+        }
+    )
+
+    selectedWorker?.let { worker ->
+        AddPaymentDialog(
+            worker = worker,
+            onDismiss = { selectedWorker = null },
+            onSave = { payment ->
+                scope.launch {
+                    dao.insertPayment(payment)
+                    selectedWorker = null
+                }
+            }
+        )
+    }
+}
+
+@Composable
+private fun AddPaymentDialog(
+    worker: Worker,
+    onDismiss: () -> Unit,
+    onSave: (Payment) -> Unit
+) {
+    var date by remember { mutableStateOf("") }
+    var amount by remember { mutableStateOf("") }
+    var method by remember { mutableStateOf("انتقال بانکی") }
+    var tracking by remember { mutableStateOf("") }
+    var note by remember { mutableStateOf("") }
+    var error by remember { mutableStateOf("") }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text("ثبت پرداخت")
+        },
+        text = {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    "${worker.firstName} ${worker.lastName}",
+                    fontWeight = FontWeight.Bold
+                )
+
+                OutlinedTextField(
+                    value = date,
+                    onValueChange = { date = it },
+                    label = { Text("تاریخ شمسی") },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true
+                )
+
+                OutlinedTextField(
+                    value = amount,
+                    onValueChange = { amount = it },
+                    label = { Text("مبلغ پرداخت (تومان)") },
+                    modifier = Modifier.fillMaxWidth(),
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Number
+                    ),
+                    singleLine = true
+                )
+
+                Text("روش پرداخت")
+
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    RadioButton(
+                        selected = method == "انتقال بانکی",
+                        onClick = { method = "انتقال بانکی" }
+                    )
+                    Text("بانکی")
+
+                    RadioButton(
+                        selected = method == "نقدی",
+                        onClick = { method = "نقدی" }
+                    )
+                    Text("نقدی")
+                }
+
+                if (method == "انتقال بانکی") {
+                    OutlinedTextField(
+                        value = tracking,
+                        onValueChange = { tracking = it },
+                        label = { Text("کد پیگیری بانکی") },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true
+                    )
+                }
+
+                OutlinedTextField(
+                    value = note,
+                    onValueChange = { note = it },
+                    label = { Text("توضیحات") },
+                    modifier = Modifier.fillMaxWidth(),
+                    minLines = 2
+                )
+
+                if (error.isNotBlank()) {
+                    Text(error, color = Red)
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    val d = date.toEnglishDigits().trim()
+                    val a = amount.toEnglishDigits().toLongOrNull()
+
+                    val validDate = Regex(
+                        "^14\\d{2}/(0[1-9]|1[0-2])/(0[1-9]|[12]\\d|3[01])$"
+                    ).matches(d)
+
+                    when {
+                        !validDate ->
+                            error = "تاریخ شمسی را صحیح وارد کنید."
+
+                        a == null || a <= 0L ->
+                            error = "مبلغ پرداخت معتبر نیست."
+
+                        method == "انتقال بانکی" && tracking.isBlank() ->
+                            error = "کد پیگیری بانکی را وارد کنید."
+
+                        else -> {
+                            onSave(
+                                Payment(
+                                    workerId = worker.id,
+                                    dateJalali = d,
+                                    amount = a,
+                                    method = method,
+                                    trackingCode = tracking.trim(),
+                                    note = note.trim()
+                                )
+                            )
+                        }
+                    }
+                }
+            ) {
+                Text("ثبت پرداخت")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("انصراف")
+            }
+        }
+    )
+}
+
 private fun AboutDialog(onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
