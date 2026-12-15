@@ -1181,7 +1181,7 @@ private fun WorkerDetailsDialog(
                     onClick = { showWorkEntry = true },
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text(if (initialEntry == null) "ثبت کارکرد روزانه" else "ویرایش کارکرد ثبت‌شده")
+                    Text("ثبت کارکرد روزانه")
                 }
 
                 OutlinedButton(
