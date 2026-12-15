@@ -1990,9 +1990,38 @@ private fun AboutDialog(onDismiss: () -> Unit) {
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text("سامانه مدیریت کارگران", color = Purple)
+                Text("سامانه جامع مدیریت کارگاه", color = Purple, fontWeight = FontWeight.Bold)
                 Text(
-                    "ابزاری برای ثبت کارکرد روزانه، مدیریت اطلاعات کارگران، محاسبه دستمزد و پیگیری پرداخت‌ها."
+                    "کارفرما MBI ابزاری برای مدیریت یکپارچه نیروی انسانی، امور مالی و تجهیزات کارگاه است."
+                )
+                HorizontalDivider()
+                Text("امکانات برنامه", fontWeight = FontWeight.Bold, color = Navy)
+                Text(
+                    "• ثبت، ویرایش و مدیریت پرونده کارگران؛ شامل اطلاعات فردی، تماس، مهارت، وضعیت بیمه و مدارک"
+                )
+                Text(
+                    "• ثبت کارکرد روزانه به‌صورت تمام‌وقت، نیمه‌وقت و ساعتی، محاسبه دستمزد و اضافه‌کاری"
+                )
+                Text(
+                    "• مدیریت سوابق مالی شامل پرداخت نقدی و بانکی، مساعده و ثبت تصویر رسید پرداخت"
+                )
+                Text(
+                    "• تهیه گزارش‌های تفصیلی هر کارگر و گزارش تجمیعی کارگاه، همراه با خروجی PDF"
+                )
+                Text(
+                    "• مدیریت انبار ابزار و تجهیزات، ثبت ورود و خروج و پیگیری موجودی"
+                )
+                Text(
+                    "• نمایش نام و نشان کارگاه و داشبورد خلاصه کارکرد، وضعیت مالی و انبار"
+                )
+                Text(
+                    "• تهیه نسخه پشتیبان و بازیابی اطلاعات برای حفاظت از داده‌های کارگاه"
+                )
+                HorizontalDivider()
+                Text(
+                    "اطلاعات برنامه به‌صورت محلی روی دستگاه نگهداری می‌شود. برای جلوگیری از ازدست‌رفتن اطلاعات، نسخه پشتیبان تهیه و در محل امن نگهداری کنید.",
+                    color = GrayText,
+                    style = MaterialTheme.typography.bodySmall
                 )
                 HorizontalDivider()
                 Text("© @Izadimbi", fontWeight = FontWeight.Bold)
