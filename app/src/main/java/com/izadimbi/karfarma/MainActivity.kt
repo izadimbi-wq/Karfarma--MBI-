@@ -2164,7 +2164,7 @@ private fun AddWorkEntryDialog(
                                     overtimeAmount =
                                         hourly * extra / 60L,
                                     note = note.trim(),
-                                    createdAt = initialPayment?.createdAt ?: System.currentTimeMillis()
+                                    createdAt = initialEntry?.createdAt ?: System.currentTimeMillis()
                                 )
                             )
                         }
