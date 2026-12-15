@@ -90,6 +90,13 @@ private fun HomeScreen(dao: AppDao, onInsert: (Worker) -> Unit) {
     var selected by remember { mutableStateOf<Worker?>(null) }
     var menuExpanded by remember { mutableStateOf(false) }
     var showAbout by remember { mutableStateOf(false) }
+    var showFinance by remember { mutableStateOf(false) }
+
+val allEntries by dao.observeAllWorkEntries()
+    .collectAsStateWithLifecycle(initialValue = emptyList())
+
+val allPayments by dao.observeAllPayments()
+    .collectAsStateWithLifecycle(initialValue = emptyList())
     val activeCount = workers.count { it.active }
 
     Scaffold(
