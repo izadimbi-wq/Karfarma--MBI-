@@ -20,6 +20,7 @@ import java.io.FileOutputStream
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.Image
@@ -888,6 +889,8 @@ private fun AddWorkerDialog(
     onSave: (Worker) -> Unit,
     existingWorker: Worker? = null
 ) {
+    BackHandler(enabled = true) { /* Keep form open; system IME handles keyboard dismissal first. */ }
+
     var first by remember(existingWorker?.id) { mutableStateOf(existingWorker?.firstName ?: "") }
     var last by remember(existingWorker?.id) { mutableStateOf(existingWorker?.lastName ?: "") }
     var phone by remember(existingWorker?.id) { mutableStateOf(existingWorker?.phone ?: "") }
@@ -1615,6 +1618,8 @@ private fun AddPaymentDialog(
     onSave: (Payment) -> Unit,
     initialPayment: Payment? = null
 ) {
+    BackHandler(enabled = true) { /* Keep form open; system IME handles keyboard dismissal first. */ }
+
     var date by remember(initialPayment?.id) { mutableStateOf(initialPayment?.dateJalali ?: todayJalali()) }
     var showDatePicker by remember { mutableStateOf(false) }
 
