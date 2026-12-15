@@ -8,8 +8,8 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
-    entities = [Worker::class, WorkEntry::class, Payment::class, WorkerAdvance::class, WorkerDocument::class],
-    version = 3,
+    entities = [Worker::class, WorkEntry::class, Payment::class, WorkerAdvance::class, WorkerDocument::class, EquipmentItem::class, EquipmentMovement::class],
+    version = 4,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -63,6 +63,36 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                database.execSQL("""
+                    CREATE TABLE IF NOT EXISTS equipment_items (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        name TEXT NOT NULL,
+                        category TEXT NOT NULL,
+                        unit TEXT NOT NULL,
+                        quantity INTEGER NOT NULL,
+                        minimumQuantity INTEGER NOT NULL,
+                        description TEXT NOT NULL,
+                        createdAt INTEGER NOT NULL
+                    )
+                """.trimIndent())
+                database.execSQL("""
+                    CREATE TABLE IF NOT EXISTS equipment_movements (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        equipmentId INTEGER NOT NULL,
+                        movementType TEXT NOT NULL,
+                        quantity INTEGER NOT NULL,
+                        dateJalali TEXT NOT NULL,
+                        receiver TEXT NOT NULL,
+                        reason TEXT NOT NULL,
+                        note TEXT NOT NULL,
+                        createdAt INTEGER NOT NULL
+                    )
+                """.trimIndent())
+            }
+        }
+
         fun get(context: Context): AppDatabase =
             INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -70,7 +100,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "karfarma_mbi.db"
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                     .build()
                     .also { INSTANCE = it }
             }
