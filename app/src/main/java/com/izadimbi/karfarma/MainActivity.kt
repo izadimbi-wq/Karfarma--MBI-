@@ -1798,6 +1798,9 @@ private fun FinanceOverviewDialog(
     val payments by dao.observeAllPayments()
         .collectAsStateWithLifecycle(initialValue = emptyList())
 
+    val advances by dao.observeAllAdvances()
+        .collectAsStateWithLifecycle(initialValue = emptyList())
+
     var selectedWorker by remember { mutableStateOf<Worker?>(null) }
     val scope = rememberCoroutineScope()
 
@@ -1813,7 +1816,10 @@ private fun FinanceOverviewDialog(
 
     val totalEarned = earnedMap.values.sum()
     val totalPaid = paidMap.values.sum()
-    val balance = totalEarned - totalPaid
+    val advanceMap = advances.groupBy { it.workerId }
+        .mapValues { (_, list) -> list.sumOf { it.amount } }
+    val totalAdvances = advances.sumOf { it.amount }
+    val balance = totalEarned - totalPaid - totalAdvances
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -1843,6 +1849,10 @@ private fun FinanceOverviewDialog(
                             )
                             Text(
                                 "مجموع پرداخت‌ها: ${money(totalPaid)} تومان",
+                                color = White
+                            )
+                            Text(
+                                "مجموع مساعده‌ها: ${money(totalAdvances)} تومان",
                                 color = White
                             )
                             HorizontalDivider(
@@ -1877,7 +1887,8 @@ private fun FinanceOverviewDialog(
                 items(workers, key = { it.id }) { worker ->
                     val earned = earnedMap[worker.id] ?: 0L
                     val paid = paidMap[worker.id] ?: 0L
-                    val remaining = earned - paid
+                    val advance = advanceMap[worker.id] ?: 0L
+                    val remaining = earned - paid - advance
 
                     Card(
                         colors = CardDefaults.cardColors(
@@ -1899,6 +1910,7 @@ private fun FinanceOverviewDialog(
 
                             Text("مجموع دستمزد: ${money(earned)} تومان")
                             Text("مجموع پرداخت: ${money(paid)} تومان")
+                            Text("مجموع مساعده: ${money(advance)} تومان")
 
                             Text(
                                 if (remaining > 0)
