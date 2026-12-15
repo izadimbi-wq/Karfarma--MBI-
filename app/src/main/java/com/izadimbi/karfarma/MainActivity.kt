@@ -827,6 +827,216 @@ private fun WorkerDetailsDialog(
 }
 
 @Composable
+
+private fun div(a: Int, b: Int) = a / b
+
+private fun g2d(gy: Int, gm: Int, gd: Int): Int {
+    var d = div((gy + div(gm - 8, 6) + 100100) * 1461, 4)
+    d += div(153 * mod(gm + 9, 12) + 2, 5) + gd - 34840408
+    d -= div(div(gy + 100100 + div(gm - 8, 6), 100) * 3, 4) - 752
+    return d
+}
+
+private fun d2j(jdn: Int): Triple<Int, Int, Int> {
+    var depoch = jdn - g2d(621, 3, 21)
+    var jy = -1 + 33 * div(depoch, 12053)
+    depoch = mod(depoch, 12053)
+    jy += 4 * div(depoch, 1461)
+    depoch = mod(depoch, 1461)
+    if (depoch > 365) {
+        jy += div(depoch - 1, 365)
+        depoch = mod(depoch - 1, 365)
+    }
+    val jm: Int
+    val jd: Int
+    if (depoch < 186) {
+        jm = 1 + div(depoch, 31)
+        jd = 1 + mod(depoch, 31)
+    } else {
+        jm = 7 + div(depoch - 186, 30)
+        jd = 1 + mod(depoch - 186, 30)
+    }
+    return Triple(jy, jm, jd)
+}
+
+private fun jalCal(jy: Int): Pair<Int, Int> {
+    val breaks = intArrayOf(
+        -61, 9, 38, 199, 426, 686, 756, 818,
+        1111, 1181, 1210, 1635, 2060, 2097,
+        2192, 2262, 2324, 2394, 2456, 3178
+    )
+    val gy = jy + 621
+    var leapJ = -14
+    var jp = breaks[0]
+    var jump = 0
+
+    for (i in 1 until breaks.size) {
+        val jm = breaks[i]
+        jump = jm - jp
+        if (jy < jm) break
+        leapJ += div(jump, 33) * 8 + div(mod(jump, 33), 4)
+        jp = jm
+    }
+
+    var n = jy - jp
+    leapJ += div(n, 33) * 8 + div(mod(n, 33) + 3, 4)
+    if (mod(jump, 33) == 4 && jump - n == 4) leapJ++
+
+    val leapG = div(gy, 4) -
+        div((div(gy, 100) + 1) * 3, 4) - 150
+    return Pair(gy, 20 + leapJ - leapG)
+}
+
+private fun j2d(jy: Int, jm: Int, jd: Int): Int {
+    val (gy, march) = jalCal(jy)
+    return g2d(gy, 3, march) +
+        (jm - 1) * 31 - div(jm, 7) * (jm - 7) + jd - 1
+}
+
+private fun isJalaliLeap(year: Int): Boolean {
+    val breaks = intArrayOf(
+        -61, 9, 38, 199, 426, 686, 756, 818,
+        1111, 1181, 1210, 1635, 2060, 2097,
+        2192, 2262, 2324, 2394, 2456, 3178
+    )
+    var leapJ = -14
+    var jp = breaks[0]
+    var jump = 0
+    for (i in 1 until breaks.size) {
+        val jm = breaks[i]
+        jump = jm - jp
+        if (year < jm) break
+        leapJ += div(jump, 33) * 8 + div(mod(jump, 33), 4)
+        jp = jm
+    }
+    val n = year - jp
+    leapJ += div(n, 33) * 8 + div(mod(n, 33) + 3, 4)
+    if (mod(jump, 33) == 4 && jump - n == 4) leapJ++
+    val leapG = div(year + 621, 4) -
+        div((div(year + 621, 100) + 1) * 3, 4) - 150
+    val march = 20 + leapJ - leapG
+    val next = g2d(year + 621, 3, march) + 365
+    return d2j(next).first != year
+}
+
+private fun todayJalali(): String {
+    val today = java.time.LocalDate.now()
+    val j = d2j(g2d(today.year, today.monthValue, today.dayOfMonth))
+    return "%04d/%02d/%02d".format(j.first, j.second, j.third)
+}
+
+@Composable
+private fun PersianDatePickerDialog(
+    initialDate: String,
+    onDismiss: () -> Unit,
+    onSelect: (String) -> Unit
+) {
+    val parts = initialDate.split("/")
+    val initialYear = parts.getOrNull(0)?.toIntOrNull() ?: 1405
+    val initialMonth = parts.getOrNull(1)?.toIntOrNull() ?: 1
+    val initialDay = parts.getOrNull(2)?.toIntOrNull() ?: 1
+
+    var year by remember { mutableIntStateOf(initialYear) }
+    var month by remember { mutableIntStateOf(initialMonth) }
+
+    val monthNames = listOf(
+        "فروردین", "اردیبهشت", "خرداد", "تیر",
+        "مرداد", "شهریور", "مهر", "آبان",
+        "آذر", "دی", "بهمن", "اسفند"
+    )
+    val monthDays = when {
+        month <= 6 -> 31
+        month <= 11 -> 30
+        isJalaliLeap(year) -> 30
+        else -> 29
+    }
+
+    val firstDay = java.time.LocalDate.ofEpochDay(
+        (j2d(year, month, 1) - 2440588).toLong()
+    ).dayOfWeek.value.let { (it + 1) % 7 }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("انتخاب تاریخ شمسی") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    TextButton(onClick = {
+                        if (month == 1) {
+                            month = 12
+                            year--
+                        } else month--
+                    }) { Text("ماه قبل") }
+
+                    Text(
+                        "${monthNames[month - 1]} $year",
+                        fontWeight = FontWeight.Bold
+                    )
+
+                    TextButton(onClick = {
+                        if (month == 12) {
+                            month = 1
+                            year++
+                        } else month++
+                    }) { Text("ماه بعد") }
+                }
+
+                val weekdays = listOf(
+                    "ش", "ی", "د", "س", "چ", "پ", "ج"
+                )
+                Row {
+                    weekdays.forEach {
+                        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                            Text(it, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                }
+
+                for (week in 0 until 6) {
+                    Row {
+                        for (dayOfWeek in 0 until 7) {
+                            val day = week * 7 + dayOfWeek - firstDay + 1
+                            Box(
+                                modifier = Modifier.weight(1f).height(40.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (day in 1..monthDays) {
+                                    TextButton(
+                                        onClick = {
+                                            onSelect(
+                                                "%04d/%02d/%02d".format(
+                                                    year, month, day
+                                                )
+                                            )
+                                        },
+                                        contentPadding = PaddingValues(0.dp)
+                                    ) {
+                                        Text(
+                                            day.toString(),
+                                            fontWeight = if (
+                                                year == initialYear &&
+                                                month == initialMonth &&
+                                                day == initialDay
+                                            ) FontWeight.Bold else FontWeight.Normal
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text("بستن") }
+        }
+    )
+}
+
 private fun AddWorkEntryDialog(
     worker: Worker,
     onDismiss: () -> Unit,
