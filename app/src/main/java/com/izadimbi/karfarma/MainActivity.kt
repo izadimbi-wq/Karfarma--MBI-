@@ -1,6 +1,7 @@
 package com.izadimbi.karfarma
 
 import android.os.Bundle
+import android.app.Activity
 import android.content.Intent
 import android.net.Uri
 import android.graphics.Bitmap
@@ -221,6 +222,7 @@ private fun HomeScreen(
     var selected by remember { mutableStateOf<Worker?>(null) }
     var menuExpanded by remember { mutableStateOf(false) }
     var showAbout by remember { mutableStateOf(false) }
+    var showExitConfirm by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
     var showWorkshopSettings by remember { mutableStateOf(false) }
     val context = LocalContext.current
@@ -320,6 +322,14 @@ private fun HomeScreen(
                                 onClick = {
                                     menuExpanded = false
                                     showAbout = true
+                                }
+                            )
+                            HorizontalDivider()
+                            DropdownMenuItem(
+                                text = { Text("خروج از برنامه", color = Red) },
+                                onClick = {
+                                    menuExpanded = false
+                                    showExitConfirm = true
                                 }
                             )
                         }
@@ -704,6 +714,23 @@ private fun HomeScreen(
             workers = workers,
             dao = dao,
             onDismiss = { showReports = false }
+        )
+    }
+
+    if (showExitConfirm) {
+        AlertDialog(
+            onDismissRequest = { showExitConfirm = false },
+            title = { Text("خروج از برنامه") },
+            text = { Text("آیا مطمئن هستید که می‌خواهید از برنامه خارج شوید؟") },
+            confirmButton = {
+                TextButton(onClick = {
+                    showExitConfirm = false
+                    (context as? Activity)?.finish()
+                }) { Text("خروج", color = Red) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showExitConfirm = false }) { Text("انصراف") }
+            }
         )
     }
 
