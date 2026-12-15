@@ -55,25 +55,162 @@ private fun String.toEnglishDigits(): String {
 }
 
 class MainActivity : ComponentActivity() {
+    
+private data class KarfarmaPalette(
+    val navy: Color,
+    val purple: Color,
+    val background: Color,
+    val softPurple: Color,
+    val green: Color,
+    val red: Color,
+    val grayText: Color,
+    val white: Color
+)
+
+private val LocalKarfarmaPalette = staticCompositionLocalOf {
+    KarfarmaPalette(
+        navy = Color(0xFF202B50),
+        purple = Color(0xFF6555A5),
+        background = Color(0xFFF6F5FA),
+        softPurple = Color(0xFFEDE9F8),
+        green = Color(0xFF25856C),
+        red = Color(0xFFC44747),
+        grayText = Color(0xFF77798A),
+        white = Color.White
+    )
+}
+
+private val Navy: Color
+    @Composable get() = LocalKarfarmaPalette.current.navy
+private val Purple: Color
+    @Composable get() = LocalKarfarmaPalette.current.purple
+private val Background: Color
+    @Composable get() = LocalKarfarmaPalette.current.background
+private val SoftPurple: Color
+    @Composable get() = LocalKarfarmaPalette.current.softPurple
+private val Green: Color
+    @Composable get() = LocalKarfarmaPalette.current.green
+private val Red: Color
+    @Composable get() = LocalKarfarmaPalette.current.red
+private val GrayText: Color
+    @Composable get() = LocalKarfarmaPalette.current.grayText
+private val White: Color
+    @Composable get() = LocalKarfarmaPalette.current.white
+
+private fun money(value: Long): String =
+    NumberFormat.getNumberInstance(Locale("fa", "IR")).format(value)
+
+private fun String.toEnglishDigits(): String {
+    val fa = "۰۱۲۳۴۵۶۷۸۹"
+    val ar = "٠١٢٣٤٥٦٧٨٩"
+    return map { ch ->
+        when {
+            ch in fa -> ('0'.code + fa.indexOf(ch)).toChar()
+            ch in ar -> ('0'.code + ar.indexOf(ch)).toChar()
+            else -> ch
+        }
+    }.joinToString("")
+}
+
+@Composable
+private fun KarfarmaTheme(
+    themeMode: String,
+    accentColor: String,
+    content: @Composable () -> Unit
+) {
+    val dark = when (themeMode) {
+        "DARK" -> true
+        "LIGHT" -> false
+        else -> androidx.compose.foundation.isSystemInDarkTheme()
+    }
+
+    val accent = when (accentColor) {
+        "BLUE" -> Color(0xFF2878C8)
+        "GREEN" -> Color(0xFF25856C)
+        "TEAL" -> Color(0xFF008C95)
+        "BURGUNDY" -> Color(0xFF9B3155)
+        else -> Color(0xFF6555A5)
+    }
+
+    val palette = remember(dark, accentColor) {
+        KarfarmaPalette(
+            navy = if (dark) Color(0xFFE7E8F0) else Color(0xFF202B50),
+            purple = accent,
+            background = if (dark) Color(0xFF10121A) else Color(0xFFF6F5FA),
+            softPurple = if (dark) Color(0xFF29253A) else accent.copy(alpha = 0.12f),
+            green = if (dark) Color(0xFF55B99A) else Color(0xFF25856C),
+            red = if (dark) Color(0xFFFF7777) else Color(0xFFC44747),
+            grayText = if (dark) Color(0xFFB2B4C2) else Color(0xFF77798A),
+            white = if (dark) Color(0xFF1B1E2A) else Color.White
+        )
+    }
+
+    val scheme = if (dark) {
+        darkColorScheme(
+            primary = accent,
+            secondary = palette.green,
+            background = palette.background,
+            surface = palette.white,
+            onSurface = palette.navy
+        )
+    } else {
+        lightColorScheme(
+            primary = accent,
+            secondary = palette.green,
+            background = palette.background,
+            surface = palette.white,
+            onSurface = palette.navy
+        )
+    }
+
+    CompositionLocalProvider(LocalKarfarmaPalette provides palette) {
+        MaterialTheme(colorScheme = scheme, content = content)
+    }
+}
+
+class MainActivity : ComponentActivity() {
     private val dao by lazy { AppDatabase.get(this).dao() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
         setContent {
-            MaterialTheme(
-                colorScheme = lightColorScheme(
-                    primary = Purple,
-                    secondary = Green,
-                    background = Background,
-                    surface = White,
-                    onSurface = Navy
-                )
+            val prefs = remember {
+                getSharedPreferences("karfarma_settings", MODE_PRIVATE)
+            }
+
+            var themeMode by remember {
+                mutableStateOf(prefs.getString("theme_mode", "SYSTEM") ?: "SYSTEM")
+            }
+
+            var accentColor by remember {
+                mutableStateOf(prefs.getString("accent_color", "PURPLE") ?: "PURPLE")
+            }
+
+            KarfarmaTheme(
+                themeMode = themeMode,
+                accentColor = accentColor
             ) {
-                Surface(Modifier.fillMaxSize(), color = Background) {
+                Surface(
+                    Modifier.fillMaxSize(),
+                    color = Background
+                ) {
                     HomeScreen(
                         dao = dao,
+                        themeMode = themeMode,
+                        accentColor = accentColor,
+                        onThemeModeChange = {
+                            themeMode = it
+                            prefs.edit().putString("theme_mode", it).apply()
+                        },
+                        onAccentColorChange = {
+                            accentColor = it
+                            prefs.edit().putString("accent_color", it).apply()
+                        },
                         onInsert = { worker ->
-                            lifecycleScope.launch { dao.insertWorker(worker) }
+                            lifecycleScope.launch {
+                                dao.insertWorker(worker)
+                            }
                         }
                     )
                 }
@@ -81,6 +218,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 }
+
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
