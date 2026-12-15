@@ -1384,7 +1384,7 @@ private fun WorkerDetailsDialog(
                 entries.forEach { e ->
                     add("${e.dateJalali} | ${attendanceType(e.regularMinutes)} | معادل روز: ${dayEquivalent(e.regularMinutes)} | کار عادی: ${e.regularMinutes} دقیقه | اضافه‌کاری: ${e.overtimeMinutes} دقیقه")
                     add("دستمزد: ${money(e.regularAmount + e.overtimeAmount)} تومان")
-                    if (e.note.isNotBlank()) add("توضیحات: ${e.note}")
+                    if (e.note.isNotBlank()) add("شرح فعالیت روزانه: ${e.note}")
                 }
                 add(" ")
                 add("## سوابق پرداخت")
@@ -1537,7 +1537,7 @@ private fun WorkerDetailsDialog(
                                         color = Green
                                     )
                                     if (entry.note.isNotBlank()) {
-                                        Text("توضیحات: ${entry.note}")
+                                        Text("شرح فعالیت روزانه: ${entry.note}")
                                     }
                                 }
                             }
@@ -2455,7 +2455,7 @@ private fun AddWorkEntryDialog(
                     OutlinedTextField(
                         value = note,
                         onValueChange = { note = it },
-                        label = { Text("توضیحات") },
+                        label = { Text("شرح مختصر فعالیت روزانه (اختیاری)") },
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
