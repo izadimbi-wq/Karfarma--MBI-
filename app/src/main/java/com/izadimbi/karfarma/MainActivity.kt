@@ -2081,6 +2081,48 @@ private fun FinanceOverviewDialog(
     val advances by dao.observeAllAdvances()
         .collectAsStateWithLifecycle(initialValue = emptyList())
 
+    var fromDate by remember { mutableStateOf("1405/01/01") }
+    var toDate by remember { mutableStateOf("1405/12/29") }
+    val context = LocalContext.current
+    val allWorkersPdfLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/pdf")
+    ) { uri ->
+        if (uri != null) {
+            val from = fromDate.toEnglishDigits().trim()
+            val to = toDate.toEnglishDigits().trim()
+            val reportLines = buildList {
+                add("بازه گزارش: $from تا $to")
+                add("تعداد کارگران: ${workers.size}")
+                workers.forEach { worker ->
+                    add(" ")
+                    add("کارگر: ${worker.firstName} ${worker.lastName}")
+                    add("تماس: ${worker.phone} | بیمه: ${if (worker.insured) "بیمه‌شده" else "فاقد بیمه"}")
+                    add("تأهل: ${worker.maritalStatus} | فرزندان: ${worker.childrenCount}")
+                    val workerEntries = entries.filter { it.workerId == worker.id && it.dateJalali >= from && it.dateJalali <= to }
+                    val workerPayments = payments.filter { it.workerId == worker.id && it.dateJalali >= from && it.dateJalali <= to }
+                    val workerAdvances = advances.filter { it.workerId == worker.id && it.dateJalali >= from && it.dateJalali <= to }
+                    workerEntries.forEach { e ->
+                        add("کارکرد ${e.dateJalali}: عادی ${e.regularMinutes} دقیقه، اضافه‌کاری ${e.overtimeMinutes} دقیقه، مبلغ ${money(e.regularAmount + e.overtimeAmount)} تومان")
+                    }
+                    workerPayments.forEach { p ->
+                        add("پرداخت ${p.dateJalali}: ${money(p.amount)} تومان، ${p.method}، پیگیری ${p.trackingCode}")
+                    }
+                    workerAdvances.forEach { a ->
+                        add("مساعده ${a.dateJalali}: ${money(a.amount)} تومان، تسویه تا ${a.dueDateJalali}")
+                    }
+                    val earnedInRange = workerEntries.sumOf { it.regularAmount + it.overtimeAmount }
+                    val paidInRange = workerPayments.sumOf { it.amount }
+                    val advanceInRange = workerAdvances.sumOf { it.amount }
+                    add("جمع دوره: دستمزد ${money(earnedInRange)} | پرداخت ${money(paidInRange)} | مساعده ${money(advanceInRange)} | مانده ${money(earnedInRange - paidInRange - advanceInRange)} تومان")
+                }
+                add("© @Izadimbi")
+            }
+            try {
+                writePersianPdf(context, uri, "گزارش مالی همه کارگران", reportLines)
+            } catch (_: Exception) { }
+        }
+    }
+
     var selectedWorker by remember { mutableStateOf<Worker?>(null) }
     val scope = rememberCoroutineScope()
 
@@ -2111,6 +2153,21 @@ private fun FinanceOverviewDialog(
                 modifier = Modifier.heightIn(max = 520.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+                item {
+                    Text("گزارش تفصیلی بر اساس بازه تاریخ شمسی", fontWeight = FontWeight.Bold)
+                    OutlinedTextField(
+                        value = fromDate, onValueChange = { fromDate = it },
+                        label = { Text("از تاریخ") }, modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = toDate, onValueChange = { toDate = it },
+                        label = { Text("تا تاریخ") }, modifier = Modifier.fillMaxWidth()
+                    )
+                    Button(
+                        onClick = { allWorkersPdfLauncher.launch("گزارش-همه-کارگران.pdf") },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("دریافت PDF همه کارگران در این بازه") }
+                }
                 item {
                     Card(
                         colors = CardDefaults.cardColors(
