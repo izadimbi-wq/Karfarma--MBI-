@@ -24,16 +24,17 @@ interface AppDao {
     @Insert
     suspend fun insertWorkEntry(entry: WorkEntry): Long
 
-    @Query("""
-        SELECT * FROM work_entries
-        WHERE workerId = :workerId
-        ORDER BY id DESC
+    @Query(""" SELECT * FROM work_entries WHERE workerId = :workerId ORDER BY id DESC
     """)
     fun observeWorkEntries(workerId: Long): Flow<List<WorkEntry>>
 
     @Insert
     suspend fun insertPayment(payment: Payment): Long
+@Query("SELECT * FROM work_entries ORDER BY dateJalali, workerId")
+fun observeAllWorkEntries(): Flow<List<WorkEntry>>
 
+@Query("SELECT * FROM payments ORDER BY dateJalali, workerId")
+fun observeAllPayments(): Flow<List<Payment>>
     @Query("""
         SELECT * FROM payments
         WHERE workerId = :workerId
