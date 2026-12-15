@@ -163,6 +163,10 @@ private fun HomeScreen(
     accentColor: String,
     onThemeModeChange: (String) -> Unit,
     onAccentColorChange: (String) -> Unit,
+    workshopName: String,
+    workshopLogoUri: String,
+    onWorkshopNameChange: (String) -> Unit,
+    onWorkshopLogoChange: (String) -> Unit,
     onInsert: (Worker) -> Unit
 ) {
     val workers by dao.observeWorkers()
@@ -173,6 +177,20 @@ private fun HomeScreen(
     var menuExpanded by remember { mutableStateOf(false) }
     var showAbout by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
+    var showWorkshopSettings by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val workshopLogoPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            try {
+                context.contentResolver.takePersistableUriPermission(
+                    uri, Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            } catch (_: Exception) { }
+            onWorkshopLogoChange(uri.toString())
+        }
+    }
 
     var showFinance by remember { mutableStateOf(false) }
     var showReports by remember { mutableStateOf(false) }
@@ -220,6 +238,13 @@ private fun HomeScreen(
                                 }
                             )
                             DropdownMenuItem(
+                                text = { Text("اطلاعات کارگاه") },
+                                onClick = {
+                                    menuExpanded = false
+                                    showWorkshopSettings = true
+                                }
+                            )
+                            DropdownMenuItem(
                                 text = { Text("تنظیمات") },
                                 onClick = {
                                     menuExpanded = false
@@ -238,25 +263,37 @@ private fun HomeScreen(
                 },
                 title = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Image(
-                            painter = painterResource(R.drawable.karfarma_logo),
-                            contentDescription = "لوگوی کارفرما",
-                            modifier = Modifier
-                                .size(42.dp)
-                                .clip(RoundedCornerShape(10.dp)),
-                            contentScale = ContentScale.Fit
-                        )
+                        if (workshopLogoUri.isNotBlank()) {
+                            AsyncImage(
+                                model = Uri.parse(workshopLogoUri),
+                                contentDescription = "لوگوی کارگاه",
+                                modifier = Modifier
+                                    .size(46.dp)
+                                    .clip(RoundedCornerShape(10.dp)),
+                                contentScale = ContentScale.Crop
+                            )
+                        } else {
+                            Image(
+                                painter = painterResource(R.drawable.karfarma_logo),
+                                contentDescription = "لوگوی کارفرما",
+                                modifier = Modifier
+                                    .size(42.dp)
+                                    .clip(RoundedCornerShape(10.dp)),
+                                contentScale = ContentScale.Fit
+                            )
+                        }
 
                         Spacer(Modifier.width(10.dp))
 
                         Column {
                             Text(
-                                "کارفرما MBI",
+                                workshopName.ifBlank { "نام کارگاه را وارد کنید" },
                                 color = Navy,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1
                             )
                             Text(
-                                "سامانه مدیریت کارگران",
+                                "مدیریت کارگاه | کارفرما MBI",
                                 color = GrayText,
                                 style = MaterialTheme.typography.labelSmall
                             )
@@ -319,7 +356,7 @@ private fun HomeScreen(
                             color = White.copy(alpha = .75f)
                         )
                         Text(
-                            "مدیریت هوشمند کارگران",
+                            workshopName.ifBlank { "مدیریت هوشمند کارگران" },
                             color = White,
                             style = MaterialTheme.typography.headlineSmall,
                             fontWeight = FontWeight.Bold
@@ -493,7 +530,18 @@ private fun HomeScreen(
             }
         }
     }
-        if (showSettings) {
+        if (showWorkshopSettings) {
+        WorkshopSettingsDialog(
+            workshopName = workshopName,
+            workshopLogoUri = workshopLogoUri,
+            onNameChange = onWorkshopNameChange,
+            onChooseLogo = { workshopLogoPicker.launch(arrayOf("image/*")) },
+            onRemoveLogo = { onWorkshopLogoChange("") },
+            onDismiss = { showWorkshopSettings = false }
+        )
+    }
+
+    if (showSettings) {
         SettingsDialog(
             themeMode,
             accentColor,
@@ -660,6 +708,12 @@ class MainActivity : ComponentActivity() {
             var accentColor by remember {
                 mutableStateOf(prefs.getString("accent_color", "PURPLE") ?: "PURPLE")
             }
+            var workshopName by remember {
+                mutableStateOf(prefs.getString("workshop_name", "") ?: "")
+            }
+            var workshopLogoUri by remember {
+                mutableStateOf(prefs.getString("workshop_logo_uri", "") ?: "")
+            }
 
             KarfarmaTheme(
                 themeMode = themeMode,
@@ -680,6 +734,16 @@ class MainActivity : ComponentActivity() {
                         onAccentColorChange = {
                             accentColor = it
                             prefs.edit().putString("accent_color", it).apply()
+                        },
+                        workshopName = workshopName,
+                        workshopLogoUri = workshopLogoUri,
+                        onWorkshopNameChange = {
+                            workshopName = it
+                            prefs.edit().putString("workshop_name", it).apply()
+                        },
+                        onWorkshopLogoChange = {
+                            workshopLogoUri = it
+                            prefs.edit().putString("workshop_logo_uri", it).apply()
                         },
                         onInsert = { worker ->
                             lifecycleScope.launch {
@@ -1555,6 +1619,72 @@ private fun AboutDialog(onDismiss: () -> Unit) {
             TextButton(onClick = onDismiss) {
                 Text("بستن")
             }
+        }
+    )
+}
+
+
+@Composable
+private fun WorkshopSettingsDialog(
+    workshopName: String,
+    workshopLogoUri: String,
+    onNameChange: (String) -> Unit,
+    onChooseLogo: () -> Unit,
+    onRemoveLogo: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("اطلاعات کارگاه", fontWeight = FontWeight.Bold) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (workshopLogoUri.isNotBlank()) {
+                    AsyncImage(
+                        model = Uri.parse(workshopLogoUri),
+                        contentDescription = "پیش‌نمایش لوگوی کارگاه",
+                        modifier = Modifier
+                            .size(104.dp)
+                            .align(Alignment.CenterHorizontally)
+                            .clip(RoundedCornerShape(16.dp)),
+                        contentScale = ContentScale.Crop
+                    )
+                } else {
+                    Image(
+                        painter = painterResource(R.drawable.karfarma_logo),
+                        contentDescription = "لوگوی پیش‌فرض",
+                        modifier = Modifier
+                            .size(88.dp)
+                            .align(Alignment.CenterHorizontally),
+                        contentScale = ContentScale.Fit
+                    )
+                }
+                OutlinedTextField(
+                    value = workshopName,
+                    onValueChange = onNameChange,
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    label = { Text("نام کارگاه") },
+                    placeholder = { Text("مثلاً کارگاه ساختمانی ایزدی") }
+                )
+                OutlinedButton(
+                    onClick = onChooseLogo,
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("انتخاب یا تغییر لوگو از گوشی") }
+                if (workshopLogoUri.isNotBlank()) {
+                    TextButton(
+                        onClick = onRemoveLogo,
+                        modifier = Modifier.align(Alignment.CenterHorizontally)
+                    ) { Text("حذف لوگوی اختصاصی") }
+                }
+                Text(
+                    "نام و لوگوی ثبت‌شده در گوشی ذخیره می‌شوند و در سربرگ صفحه اصلی نمایش داده خواهند شد.",
+                    color = GrayText,
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text("ذخیره و بستن") }
         }
     )
 }
