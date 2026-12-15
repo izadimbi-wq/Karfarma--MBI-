@@ -110,8 +110,15 @@ private fun HomeScreen(dao: AppDao, onInsert: (Worker) -> Unit) {
                             expanded = menuExpanded,
                             onDismissRequest = { menuExpanded = false }
                         ) {
-                            DropdownMenuItem(
+                        DropdownMenuItem(
                                 text = { Text("صفحه اصلی") },
+                                DropdownMenuItem(
+    text = { Text("مدیریت مالی") },
+    onClick = {
+        menuExpanded = false
+        showFinance = true
+    }
+)
                                 onClick = { menuExpanded = false }
                             )
 
