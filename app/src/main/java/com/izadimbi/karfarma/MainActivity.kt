@@ -337,6 +337,14 @@ private fun HomeScreen(dao: AppDao, onInsert: (Worker) -> Unit) {
         AboutDialog(onDismiss = { showAbout = false })
     }
 
+    if (showFinance) {
+    FinancialSummaryDialog(
+        workers = workers,
+        entries = allEntries,
+        payments = allPayments,
+        onDismiss = { showFinance = false }
+    )
+    }
     if (showAdd) {
         AddWorkerDialog(
             onDismiss = { showAdd = false },
