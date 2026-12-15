@@ -72,7 +72,8 @@ data class Payment(
     val method: String,
     val trackingCode: String = "",
     val note: String = "",
-    val createdAt: Long = System.currentTimeMillis()
+    val createdAt: Long = System.currentTimeMillis(),
+    val receiptUri: String = ""
 )
 
 
