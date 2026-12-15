@@ -94,54 +94,95 @@ private fun writePersianPdf(context: Context, uri: Uri, title: String, lines: Li
     val document = PdfDocument()
     val pageWidth = 595
     val pageHeight = 842
-    val margin = 38f
-    val textPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = android.graphics.Color.BLACK
+    val margin = 34f
+    val contentWidth = pageWidth - margin * 2
+    val bodyPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.rgb(45, 52, 65)
+        textSize = 9.5f
+    }
+    val headingPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.rgb(32, 43, 80)
         textSize = 11f
+        isFakeBoldText = true
     }
     val titlePaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = android.graphics.Color.rgb(32, 43, 80)
+        color = android.graphics.Color.WHITE
         textSize = 17f
         isFakeBoldText = true
     }
-    var pageNumber = 1
-    var page = document.startPage(
-        PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber).create()
-    )
-    var y = 42f
+    val smallPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = android.graphics.Color.rgb(95, 105, 120)
+        textSize = 8f
+    }
+    var pageNumber = 0
+    var page: PdfDocument.Page
+    var y = 0f
 
-    fun nextPage() {
-        document.finishPage(page)
+    fun startNewPage() {
+        if (pageNumber > 0) {
+            val footer = "© @Izadimbi    |    صفحه $pageNumber"
+            page.canvas.drawText(footer, margin, pageHeight - 18f, smallPaint)
+            document.finishPage(page)
+        }
         pageNumber++
-        page = document.startPage(
-            PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber).create()
-        )
-        y = 42f
+        page = document.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber).create())
+        val canvas = page.canvas
+        canvas.drawColor(android.graphics.Color.WHITE)
+        val headerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(32, 43, 80) }
+        canvas.drawRect(0f, 0f, pageWidth.toFloat(), 76f, headerPaint)
+        y = 27f
+        val headerLayout = StaticLayout.Builder.obtain(title, 0, title.length, titlePaint, contentWidth.toInt())
+            .setAlignment(Layout.Alignment.ALIGN_OPPOSITE)
+            .setTextDirection(TextDirectionHeuristics.RTL).build()
+        canvas.save()
+        canvas.translate(margin, y)
+        headerLayout.draw(canvas)
+        canvas.restore()
+        y = 92f
     }
 
-    fun drawParagraph(value: String, paint: TextPaint, spacing: Float = 7f) {
-        val layout = StaticLayout.Builder.obtain(
-            value, 0, value.length, paint, (pageWidth - margin * 2).toInt()
-        ).setAlignment(Layout.Alignment.ALIGN_NORMAL)
+    fun drawText(value: String, paint: TextPaint, spacing: Float = 4f, background: Int? = null) {
+        val layout = StaticLayout.Builder.obtain(value, 0, value.length, paint, contentWidth.toInt())
+            .setAlignment(Layout.Alignment.ALIGN_OPPOSITE)
             .setTextDirection(TextDirectionHeuristics.RTL)
-            .setIncludePad(true)
+            .setIncludePad(false)
             .build()
-
-        if (y + layout.height > pageHeight - 42f) nextPage()
+        val blockHeight = layout.height + 8f
+        if (y + blockHeight > pageHeight - 42f) startNewPage()
+        if (background != null) {
+            val bg = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = background }
+            page.canvas.drawRoundRect(margin - 5f, y - 3f, pageWidth - margin + 5f, y + blockHeight - 2f, 5f, 5f, bg)
+        }
         page.canvas.save()
         page.canvas.translate(margin, y)
         layout.draw(page.canvas)
         page.canvas.restore()
-        y += layout.height + spacing
+        y += blockHeight + spacing
     }
 
-    drawParagraph(title, titlePaint, 14f)
-    lines.forEach { drawParagraph(it, textPaint) }
+    startNewPage()
+    lines.forEach { raw ->
+        when {
+            raw.startsWith("##") -> {
+                y += 5f
+                drawText(raw.removePrefix("##").trim(), headingPaint, 5f, android.graphics.Color.rgb(235, 239, 247))
+                page.canvas.drawLine(margin, y - 2f, pageWidth - margin, y - 2f,
+                    Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.rgb(205, 213, 226); strokeWidth = 0.8f })
+            }
+            raw.startsWith("ROW|") -> drawText(raw.removePrefix("ROW|"), bodyPaint, 2f, android.graphics.Color.rgb(248, 249, 252))
+            raw.startsWith("TOTAL|") -> drawText(raw.removePrefix("TOTAL|"), headingPaint, 5f, android.graphics.Color.rgb(232, 241, 237))
+            raw.isBlank() -> y += 3f
+            else -> drawText(raw, bodyPaint, 3f)
+        }
+    }
+    page.canvas.drawText("© @Izadimbi    |    صفحه $pageNumber", margin, pageHeight - 18f, smallPaint)
     document.finishPage(page)
-    context.contentResolver.openOutputStream(uri)?.use { output ->
-        document.writeTo(output)
-    } ?: throw IllegalStateException("امکان ذخیره فایل PDF وجود ندارد.")
-    document.close()
+    try {
+        context.contentResolver.openOutputStream(uri)?.use { document.writeTo(it) }
+            ?: throw IllegalStateException("امکان ذخیره فایل PDF وجود ندارد.")
+    } finally {
+        document.close()
+    }
 }
 
 private fun money(value: Long): String =
