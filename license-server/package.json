@@ -1,0 +1,14 @@
+{
+  "name": "karfarma-mbi-license-server",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Online trial and license service for Karfarma MBI",
+  "engines": { "node": ">=20" },
+  "scripts": { "start": "node src/server.js", "issue": "node src/issue-code.js" },
+  "dependencies": {
+    "better-sqlite3": "^11.8.1",
+    "express": "^4.21.2",
+    "helmet": "^8.0.0",
+    "express-rate-limit": "^7.5.0"
+  }
+}
