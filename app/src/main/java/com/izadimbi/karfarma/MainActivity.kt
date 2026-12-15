@@ -113,37 +113,36 @@ val allPayments by dao.observeAllPayments()
                             )
                         }
 
+                        
                         DropdownMenu(
                             expanded = menuExpanded,
                             onDismissRequest = { menuExpanded = false }
                         ) {
-                        DropdownMenuItem(
+                            DropdownMenuItem(
                                 text = { Text("صفحه اصلی") },
-                                DropdownMenuItem(
-    text = { Text("مدیریت مالی") },
-    onClick = {
-        menuExpanded = false
-        showFinance = true
-    }
-)
-                                onClick = { menuExpanded = false }
+                                onClick = {
+                                    menuExpanded = false
+                                }
                             )
 
-                            
-DropdownMenuItem(
-    text = { Text("صفحه اصلی") },
-    onClick = {
-        menuExpanded = false
-    }
-)
+                            DropdownMenuItem(
+                                text = { Text("مدیریت مالی") },
+                                onClick = {
+                                    menuExpanded = false
+                                    showFinance = true
+                                }
+                            )
 
-DropdownMenuItem(
-    text = { Text("مدیریت مالی") },
-    onClick = {
-        menuExpanded = false
-        showFinance = true
-    }
-)
+                            DropdownMenuItem(
+                                text = { Text("درباره برنامه") },
+                                onClick = {
+                                    menuExpanded = false
+                                    showAbout = true
+                                }
+                            )
+                        }
+                    }
+
 
                 title = {
                     Row(
