@@ -40,6 +40,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import com.izadimbi.karfarma.data.*
@@ -904,6 +905,10 @@ private fun AddWorkerDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        properties = DialogProperties(
+            dismissOnBackPress = false,
+            dismissOnClickOutside = false
+        ),
         title = { Text(if (existingWorker == null) "ثبت کارگر جدید" else "ویرایش اطلاعات کارگر") },
         text = {
             LazyColumn(
@@ -1631,6 +1636,10 @@ private fun AddPaymentDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        properties = DialogProperties(
+            dismissOnBackPress = false,
+            dismissOnClickOutside = false
+        ),
         title = {
             Text(if (initialPayment == null) "ثبت پرداخت" else "ویرایش پرداخت")
         },
