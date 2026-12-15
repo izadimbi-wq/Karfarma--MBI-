@@ -1,61 +1,4 @@
 
-package com.izadimbi.karfarma
-
-import android.os.Bundle
-import androidx.activity.ComponentActivity
-import androidx.activity.compose.setContent
-import androidx.compose.foundation.background
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.lifecycleScope
-import com.izadimbi.karfarma.data.*
-import kotlinx.coroutines.launch
-import java.text.NumberFormat
-import java.util.Locale
-
-private val Navy = Color(0xFF202B50)
-private val Purple = Color(0xFF6555A5)
-private val Background = Color(0xFFF6F5FA)
-private val SoftPurple = Color(0xFFEDE9F8)
-private val Green = Color(0xFF25856C)
-private val Red = Color(0xFFC44747)
-private val GrayText = Color(0xFF77798A)
-private val White = Color(0xFFFFFFFF)
-
-private fun money(value: Long): String =
-    NumberFormat.getNumberInstance(Locale("fa", "IR")).format(value)
-
-private fun String.toEnglishDigits(): String {
-    val fa = "۰۱۲۳۴۵۶۷۸۹"
-    val ar = "٠١٢٣٤٥٦٧٨٩"
-    return map { ch ->
-        when {
-            ch in fa -> ('0'.code + fa.indexOf(ch)).toChar()
-            ch in ar -> ('0'.code + ar.indexOf(ch)).toChar()
-            else -> ch
-        }
-    }.joinToString("")
-}
-
-class MainActivity : ComponentActivity() {
-    
 private data class KarfarmaPalette(
     val navy: Color,
     val purple: Color,
@@ -219,503 +162,6 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun HomeScreen(dao: AppDao, onInsert: (Worker) -> Unit) {
-    val workers by dao.observeWorkers().collectAsStateWithLifecycle(initialValue = emptyList())
-    var showAdd by remember { mutableStateOf(false) }
-    var selected by remember { mutableStateOf<Worker?>(null) }
-    var menuExpanded by remember { mutableStateOf(false) }
-    var showAbout by remember { mutableStateOf(false) }
-    var showFinance by remember { mutableStateOf(false) }
-
-val allEntries by dao.observeAllWorkEntries()
-    .collectAsStateWithLifecycle(initialValue = emptyList())
-
-val allPayments by dao.observeAllPayments()
-    .collectAsStateWithLifecycle(initialValue = emptyList())
-    val activeCount = workers.count { it.active }
-
-    Scaffold(
-        containerColor = Background,
-        topBar = {
-            TopAppBar(
-                navigationIcon = {
-                    Box {
-                        IconButton(onClick = { menuExpanded = true }) {
-                            Text(
-                                "☰",
-                                color = Navy,
-                                style = MaterialTheme.typography.headlineSmall
-                            )
-                        }
-
-                        
-                        DropdownMenu(
-                            expanded = menuExpanded,
-                            onDismissRequest = { menuExpanded = false }
-                        ) {
-                            DropdownMenuItem(
-                                text = { Text("صفحه اصلی") },
-                                onClick = {
-                                    menuExpanded = false
-                                }
-                            )
-
-                            DropdownMenuItem(
-                                text = { Text("مدیریت مالی") },
-                                onClick = {
-                                    menuExpanded = false
-                                    showFinance = true
-                                }
-                            )
-
-                            DropdownMenuItem(
-                                text = { Text("درباره برنامه") },
-                                onClick = {
-                                    menuExpanded = false
-                                    showAbout = true
-                                }
-                            )
-                                                }
-                    }
-                },
-                
-                title = {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Image(
-                            painter = painterResource(id = R.drawable.karfarma_logo),
-                            contentDescription = "لوگوی کارفرما",
-                            modifier = Modifier.size(42.dp)
-                                .clip(RoundedCornerShape(10.dp)),
-                            contentScale = ContentScale.Fit
-                        )
-
-                        Column {
-                            Text(
-                                "کارفرما MBI",
-                                color = Navy,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                "سامانه مدیریت کارگران",
-                                color = GrayText,
-                                style = MaterialTheme.typography.labelSmall
-                            )
-                        }
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = Background
-                )
-            )
-        },
-        bottomBar = {
-            Text(
-                "© @Izadimbi",
-                modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                color = GrayText,
-                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                style = MaterialTheme.typography.labelSmall
-            )
-        },
-        floatingActionButton = {
-            ExtendedFloatingActionButton(
-                onClick = { showAdd = true },
-                containerColor = Purple,
-                contentColor = White,
-                text = {
-                    Text("افزودن کارگر", fontWeight = FontWeight.Bold)
-                },
-                icon = {
-                    Text("+", fontWeight = FontWeight.Bold)
-                }
-            )
-        }
-    ) { padding ->
-
-        LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(padding),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            item {
-                Card(
-                    shape = RoundedCornerShape(22.dp),
-                    colors = CardDefaults.cardColors(containerColor = Navy)
-                ) {
-                    Column(
-                        Modifier.fillMaxWidth().padding(22.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Text("خوش آمدید", color = White.copy(alpha = .75f))
-                        Text(
-                            "مدیریت هوشمند کارگران",
-                            color = White,
-                            style = MaterialTheme.typography.headlineSmall,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            "ثبت کارکرد روزانه، اضافه‌کاری شناور و محاسبه خودکار دستمزد",
-                            color = White.copy(alpha = .85f)
-                        )
-                        Text(
-                            "اطلاعات به صورت محلی روی دستگاه ذخیره می‌شود.",
-                            color = White.copy(alpha = .65f),
-                            style = MaterialTheme.typography.labelSmall
-                        )
-                    }
-                }
-            }
-
-            item {
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    SummaryCard(
-                        Modifier.weight(1f),
-                        "کل کارگران",
-                        money(workers.size.toLong()),
-                        Purple
-                    )
-                    SummaryCard(
-                        Modifier.weight(1f),
-                        "کارگران فعال",
-                        money(activeCount.toLong()),
-                        Green
-                    )
-                }
-            }
-
-            item {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(
-                        "فهرست کارگران",
-                        color = Navy,
-                        fontWeight = FontWeight.Bold,
-                        style = MaterialTheme.typography.titleLarge
-                    )
-                    Text(
-                        "برای ثبت کارکرد یا مشاهده سوابق، کارگر را انتخاب کنید.",
-                        color = GrayText,
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                }
-            }
-
-            if (workers.isEmpty()) {
-                item {
-                    Card(
-                        colors = CardDefaults.cardColors(containerColor = White),
-                        shape = RoundedCornerShape(18.dp)
-                    ) {
-                        Column(
-                            Modifier.fillMaxWidth().padding(24.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            Text(
-                                "هنوز کارگری ثبت نشده است",
-                                color = Navy,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Spacer(Modifier.height(8.dp))
-                            Button(onClick = { showAdd = true }) {
-                                Text("ثبت اولین کارگر")
-                            }
-                        }
-                    }
-                }
-            } else {
-                items(workers, key = { it.id }) { worker ->
-                    Card(
-                        onClick = { selected = worker },
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(18.dp),
-                        colors = CardDefaults.cardColors(containerColor = White),
-                        elevation = CardDefaults.cardElevation(2.dp)
-                    ) {
-                        Row(
-                            Modifier.fillMaxWidth().padding(15.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Box(
-                                Modifier.size(48.dp)
-                                    .clip(CircleShape)
-                                    .background(SoftPurple),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    worker.firstName.take(1),
-                                    color = Purple,
-                                    fontWeight = FontWeight.Bold,
-                                    style = MaterialTheme.typography.titleLarge
-                                )
-                            }
-
-                            Spacer(Modifier.width(12.dp))
-
-                            Column(
-                                Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Text(
-                                    "${worker.firstName} ${worker.lastName}",
-                                    color = Navy,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                Text(
-                                    "دستمزد روزانه: ${money(worker.dailyWage)} تومان",
-                                    color = GrayText,
-                                    style = MaterialTheme.typography.bodySmall
-                                )
-                                Text(
-                                    if (worker.insured) "بیمه‌شده" else "فاقد بیمه",
-                                    color = if (worker.insured) Green else Red,
-                                    style = MaterialTheme.typography.labelSmall
-                                )
-                                Text(
-                                    if (worker.active) "فعال" else "غیرفعال",
-                                    color = if (worker.active) Green else GrayText,
-                                    style = MaterialTheme.typography.labelSmall
-                                )
-                            }
-
-                            Text("مشاهده", color = Purple, fontWeight = FontWeight.Bold)
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    if (showAbout) {
-        AboutDialog(onDismiss = { showAbout = false })
-    }
-
-    if (showFinance) {
-    FinancialSummaryDialog(
-        workers = workers,
-        entries = allEntries,
-        payments = allPayments,
-        onDismiss = { showFinance = false }
-    )
-    }
-    if (showAdd) {
-        AddWorkerDialog(
-            onDismiss = { showAdd = false },
-            onSave = {
-                onInsert(it)
-                showAdd = false
-            }
-        )
-    }
-
-    selected?.let { worker ->
-        WorkerDetailsDialog(worker, dao) { selected = null }
-    }
-}
-
-@Composable
-private fun FinancialSummaryDialog(
-    workers: List<Worker>,
-    entries: List<WorkEntry>,
-    payments: List<Payment>,
-    onDismiss: () -> Unit
-) {
-    val totalWages = entries.sumOf {
-        it.regularAmount + it.overtimeAmount
-    }
-    val totalPayments = payments.sumOf { it.amount }
-    val totalBalance = totalWages - totalPayments
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = {
-            Text("خلاصه مالی همه کارگران", fontWeight = FontWeight.Bold)
-        },
-        text = {
-            LazyColumn(
-                modifier = Modifier.heightIn(max = 540.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                item {
-                    FinanceTotalCard(
-                        "مجموع دستمزد ثبت‌شده",
-                        totalWages,
-                        SoftPurple
-                    )
-                }
-
-                item {
-                    FinanceTotalCard(
-                        "مجموع پرداخت‌ها",
-                        totalPayments,
-                        Background
-                    )
-                }
-
-                item {
-                    FinanceTotalCard(
-                        "مانده خالص حساب‌ها",
-                        totalBalance,
-                        if (totalBalance >= 0)
-                            Color(0xFFE5F3EE)
-                        else Color(0xFFFBEAEA),
-                        if (totalBalance >= 0) Green else Red
-                    )
-                    Text(
-                        "مانده مثبت به معنی طلب خالص کارگران و مانده منفی به معنی بدهکاری خالص است.",
-                        color = GrayText,
-                        style = MaterialTheme.typography.labelSmall
-                    )
-                }
-
-                item {
-                    Text(
-                        "جزئیات حساب هر کارگر",
-                        color = Navy,
-                        fontWeight = FontWeight.Bold,
-                        style = MaterialTheme.typography.titleMedium
-                    )
-                }
-
-                if (workers.isEmpty()) {
-                    item {
-                        Text("هنوز کارگری ثبت نشده است.")
-                    }
-                } else {
-                    items(workers, key = { it.id }) { worker ->
-                        val earned = entries
-                            .filter { it.workerId == worker.id }
-                            .sumOf {
-                                it.regularAmount + it.overtimeAmount
-                            }
-
-                        val paid = payments
-                            .filter { it.workerId == worker.id }
-                            .sumOf { it.amount }
-
-                        val balance = earned - paid
-
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            colors = CardDefaults.cardColors(
-                                containerColor = Background
-                            ),
-                            shape = RoundedCornerShape(13.dp)
-                        ) {
-                            Column(
-                                Modifier.fillMaxWidth().padding(12.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Text(
-                                    "${worker.firstName} ${worker.lastName}" +
-                                        if (worker.active) "" else " (غیرفعال)",
-                                    color = Navy,
-                                    fontWeight = FontWeight.Bold
-                                )
-
-                                Text("مجموع دستمزد: ${money(earned)} تومان")
-                                Text("مجموع پرداختی: ${money(paid)} تومان")
-
-                                HorizontalDivider()
-
-                                Text(
-                                    when {
-                                        balance > 0 ->
-                                            "طلب کارگر: ${money(balance)} تومان"
-                                        balance < 0 ->
-                                            "بدهکاری کارگر: ${money(kotlin.math.abs(balance))} تومان"
-                                        else -> "حساب تسویه است"
-                                    },
-                                    color = when {
-                                        balance > 0 -> Green
-                                        balance < 0 -> Red
-                                        else -> GrayText
-                                    },
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-                        }
-                    }
-                }
-
-                item {
-                    Text(
-                        "تمام مبالغ به تومان است و بر اساس سوابق ثبت‌شده محاسبه می‌شود.",
-                        color = GrayText,
-                        style = MaterialTheme.typography.labelSmall
-                    )
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text("بستن")
-            }
-        }
-    )
-}
-
-@Composable
-private fun FinanceTotalCard(
-    title: String,
-    amount: Long,
-    backgroundColor: Color,
-    amountColor: Color = Navy
-) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = backgroundColor
-        ),
-        shape = RoundedCornerShape(14.dp)
-    ) {
-        Column(
-            Modifier.fillMaxWidth().padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            Text(title, color = GrayText)
-            Text(
-                "${money(kotlin.math.abs(amount))} تومان",
-                color = amountColor,
-                fontWeight = FontWeight.Bold,
-                style = MaterialTheme.typography.titleLarge
-            )
-        }
-    }
-}
-
-@Composable
-private fun SummaryCard(
-    modifier: Modifier,
-    title: String,
-    value: String,
-    accent: Color
-) {
-    Card(
-        modifier,
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = White)
-    ) {
-        Column(
-            Modifier.fillMaxWidth().padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(7.dp)
-        ) {
-            Box(Modifier.size(8.dp).clip(CircleShape).background(accent))
-            Text(
-                value,
-                color = Navy,
-                fontWeight = FontWeight.Bold,
-                style = MaterialTheme.typography.headlineSmall
-            )
-            Text(title, color = GrayText, style = MaterialTheme.typography.bodySmall)
-        }
-    }
-}
-
 @Composable
 private fun AddWorkerDialog(
     onDismiss: () -> Unit,
@@ -733,7 +179,7 @@ private fun AddWorkerDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("ثبت کارگر جدید", fontWeight = FontWeight.Bold) },
+        title = { Text("ثبت کارگر جدید") },
         text = {
             LazyColumn(
                 Modifier.heightIn(max = 470.dp),
@@ -743,41 +189,35 @@ private fun AddWorkerDialog(
                     OutlinedTextField(
                         first, { first = it },
                         label = { Text("نام") },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true
+                        modifier = Modifier.fillMaxWidth()
                     )
                 }
                 item {
                     OutlinedTextField(
                         last, { last = it },
                         label = { Text("نام خانوادگی") },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true
+                        modifier = Modifier.fillMaxWidth()
                     )
                 }
                 item {
                     OutlinedTextField(
                         phone, { phone = it },
                         label = { Text("شماره تماس") },
-                        modifier = Modifier.fillMaxWidth(),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                        singleLine = true
+                        modifier = Modifier.fillMaxWidth()
                     )
                 }
                 item {
                     OutlinedTextField(
                         account, { account = it },
                         label = { Text("شماره حساب") },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true
+                        modifier = Modifier.fillMaxWidth()
                     )
                 }
                 item {
                     OutlinedTextField(
                         card, { card = it },
                         label = { Text("شماره کارت") },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true
+                        modifier = Modifier.fillMaxWidth()
                     )
                 }
                 item {
@@ -793,10 +233,7 @@ private fun AddWorkerDialog(
                             checked = insured,
                             onCheckedChange = { insured = it }
                         )
-                        Text(
-                            "وضعیت بیمه: ${if (insured) "بیمه‌شده" else "فاقد بیمه"}",
-                            color = Navy
-                        )
+                        Text("بیمه‌شده")
                     }
                 }
                 item {
@@ -804,24 +241,19 @@ private fun AddWorkerDialog(
                         wage, { wage = it },
                         label = { Text("دستمزد روزانه (تومان)") },
                         modifier = Modifier.fillMaxWidth(),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        singleLine = true
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Number
+                        )
                     )
                 }
                 item {
                     OutlinedTextField(
                         overtime, { overtime = it },
-                        label = { Text("نرخ پیش‌فرض اضافه‌کاری ساعتی (تومان)") },
+                        label = { Text("نرخ اضافه‌کاری ساعتی") },
                         modifier = Modifier.fillMaxWidth(),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        singleLine = true
-                    )
-                }
-                item {
-                    Text(
-                        "مبنای محاسبه دستمزد عادی: ۸ ساعت کار در روز",
-                        color = GrayText,
-                        style = MaterialTheme.typography.bodySmall
+                        keyboardOptions = KeyboardOptions(
+                            keyboardType = KeyboardType.Number
+                        )
                     )
                 }
             }
@@ -850,9 +282,7 @@ private fun AddWorkerDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("انصراف")
-            }
+            TextButton(onClick = onDismiss) { Text("انصراف") }
         }
     )
 }
@@ -863,30 +293,33 @@ private fun WorkerDetailsDialog(
     dao: AppDao,
     onDismiss: () -> Unit
 ) {
-    val earned by dao.observeEarned(worker.id).collectAsStateWithLifecycle(initialValue = 0L)
-    val paid by dao.observePaid(worker.id).collectAsStateWithLifecycle(initialValue = 0L)
-    val entries by dao.observeWorkEntries(worker.id).collectAsStateWithLifecycle(initialValue = emptyList())
+    val earned by dao.observeEarned(worker.id)
+        .collectAsStateWithLifecycle(initialValue = 0L)
+    val paid by dao.observePaid(worker.id)
+        .collectAsStateWithLifecycle(initialValue = 0L)
+    val entries by dao.observeWorkEntries(worker.id)
+        .collectAsStateWithLifecycle(initialValue = emptyList())
 
     var showWorkEntry by remember { mutableStateOf(false) }
     var showPayments by remember { mutableStateOf(false) }
-    val coroutineScope = rememberCoroutineScope()
+    val scope = rememberCoroutineScope()
 
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
-            Text("${worker.firstName} ${worker.lastName}", fontWeight = FontWeight.Bold)
+            Text("${worker.firstName} ${worker.lastName}")
         },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 Text("شماره تماس: ${worker.phone}")
                 Text("شماره حساب: ${worker.accountNumber}")
                 Text("شماره کارت: ${worker.cardNumber}")
                 Text("مهارت‌ها: ${worker.skills}")
-
                 Text(
                     "وضعیت بیمه: ${if (worker.insured) "بیمه‌شده" else "فاقد بیمه"}",
-                    color = if (worker.insured) Green else Red,
-                    fontWeight = FontWeight.Bold
+                    color = if (worker.insured) Green else Red
                 )
 
                 HorizontalDivider()
@@ -896,13 +329,10 @@ private fun WorkerDetailsDialog(
                 Text("مجموع پرداخت‌ها: ${money(paid)} تومان")
                 Text(
                     "مانده حساب: ${money(earned - paid)} تومان",
-                    color = if (earned - paid >= 0) Green else Red,
-                    fontWeight = FontWeight.Bold
+                    color = if (earned - paid >= 0) Green else Red
                 )
                 Text(
-                    "نرخ پیش‌فرض اضافه‌کاری: ${money(worker.defaultOvertimeHourlyRate)} تومان/ساعت",
-                    color = GrayText,
-                    style = MaterialTheme.typography.bodySmall
+                    "نرخ اضافه‌کاری: ${money(worker.defaultOvertimeHourlyRate)} تومان"
                 )
 
                 HorizontalDivider()
@@ -924,34 +354,30 @@ private fun WorkerDetailsDialog(
                 Text("سوابق کارکرد", color = Purple, fontWeight = FontWeight.Bold)
 
                 if (entries.isEmpty()) {
-                    Text("هنوز کارکردی ثبت نشده است.", color = GrayText)
+                    Text("هنوز کارکردی ثبت نشده است.")
                 } else {
                     LazyColumn(
-                        Modifier.heightIn(max = 230.dp),
+                        Modifier.heightIn(max = 220.dp),
                         verticalArrangement = Arrangement.spacedBy(7.dp)
                     ) {
                         items(entries, key = { it.id }) { entry ->
                             Card(
-                                colors = CardDefaults.cardColors(containerColor = Background),
-                                shape = RoundedCornerShape(12.dp)
+                                colors = CardDefaults.cardColors(
+                                    containerColor = Background
+                                )
                             ) {
-                                Column(
-                                    Modifier.fillMaxWidth().padding(10.dp),
-                                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
-                                    Text(entry.dateJalali, color = Navy, fontWeight = FontWeight.Bold)
+                                Column(Modifier.padding(10.dp)) {
+                                    Text(entry.dateJalali, fontWeight = FontWeight.Bold)
                                     Text("کار عادی: ${entry.regularMinutes / 60} ساعت و ${entry.regularMinutes % 60} دقیقه")
                                     Text("اضافه‌کاری: ${entry.overtimeMinutes / 60} ساعت و ${entry.overtimeMinutes % 60} دقیقه")
-                                    Text("نرخ اضافه‌کاری همان روز: ${money(entry.overtimeHourlyRateSnapshot)} تومان/ساعت")
                                     Text("دستمزد عادی: ${money(entry.regularAmount)} تومان")
                                     Text("مبلغ اضافه‌کاری: ${money(entry.overtimeAmount)} تومان")
                                     Text(
-                                        "جمع این روز: ${money(entry.regularAmount + entry.overtimeAmount)} تومان",
-                                        color = Green,
-                                        fontWeight = FontWeight.Bold
+                                        "جمع روز: ${money(entry.regularAmount + entry.overtimeAmount)} تومان",
+                                        color = Green
                                     )
                                     if (entry.note.isNotBlank()) {
-                                        Text("توضیحات: ${entry.note}", color = GrayText)
+                                        Text("توضیحات: ${entry.note}")
                                     }
                                 }
                             }
@@ -969,15 +395,17 @@ private fun WorkerDetailsDialog(
         AddWorkEntryDialog(
             worker = worker,
             onDismiss = { showWorkEntry = false },
-            onSave = { entry ->
-                coroutineScope.launch { dao.insertWorkEntry(entry) }
+            onSave = {
+                scope.launch { dao.insertWorkEntry(it) }
                 showWorkEntry = false
             }
         )
     }
 
     if (showPayments) {
-        PaymentHistoryDialog(worker.id, dao) { showPayments = false }
+        PaymentHistoryDialog(worker.id, dao) {
+            showPayments = false
+        }
     }
 }
 
@@ -992,100 +420,73 @@ private fun AddWorkEntryDialog(
     var regularMinutes by remember { mutableStateOf("0") }
     var extraHours by remember { mutableStateOf("0") }
     var extraMinutes by remember { mutableStateOf("0") }
-    var rate by remember { mutableStateOf(worker.defaultOvertimeHourlyRate.toString()) }
+    var rate by remember {
+        mutableStateOf(worker.defaultOvertimeHourlyRate.toString())
+    }
     var note by remember { mutableStateOf("") }
     var error by remember { mutableStateOf("") }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("ثبت کارکرد روزانه", fontWeight = FontWeight.Bold) },
+        title = { Text("ثبت کارکرد روزانه") },
         text = {
             LazyColumn(
-                Modifier.heightIn(max = 520.dp),
+                Modifier.heightIn(max = 500.dp),
                 verticalArrangement = Arrangement.spacedBy(7.dp)
             ) {
                 item {
                     OutlinedTextField(
                         date, { date = it },
-                        label = { Text("تاریخ شمسی (مثلاً ۱۴۰۵/۰۹/۱۳)") },
-                        modifier = Modifier.fillMaxWidth(),
-                        singleLine = true
+                        label = { Text("تاریخ شمسی (۱۴۰۵/۰۹/۱۳)") },
+                        modifier = Modifier.fillMaxWidth()
                     )
                 }
-
                 item {
-                    Text("ساعات کار عادی (حداکثر ۸ ساعت)", color = Navy, fontWeight = FontWeight.SemiBold)
+                    Text("ساعات کار عادی (حداکثر ۸ ساعت)")
                 }
-
                 item {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(
                             regularHours, { regularHours = it },
                             label = { Text("ساعت") },
-                            modifier = Modifier.weight(1f),
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            singleLine = true
+                            modifier = Modifier.weight(1f)
                         )
                         OutlinedTextField(
                             regularMinutes, { regularMinutes = it },
                             label = { Text("دقیقه") },
-                            modifier = Modifier.weight(1f),
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            singleLine = true
+                            modifier = Modifier.weight(1f)
                         )
                     }
                 }
-
-                item {
-                    Text("اضافه‌کاری", color = Navy, fontWeight = FontWeight.SemiBold)
-                }
-
+                item { Text("اضافه‌کاری") }
                 item {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(
                             extraHours, { extraHours = it },
                             label = { Text("ساعت") },
-                            modifier = Modifier.weight(1f),
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            singleLine = true
+                            modifier = Modifier.weight(1f)
                         )
                         OutlinedTextField(
                             extraMinutes, { extraMinutes = it },
                             label = { Text("دقیقه") },
-                            modifier = Modifier.weight(1f),
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            singleLine = true
+                            modifier = Modifier.weight(1f)
                         )
                     }
                 }
-
                 item {
                     OutlinedTextField(
                         rate, { rate = it },
-                        label = { Text("نرخ اضافه‌کاری این روز (تومان/ساعت)") },
-                        modifier = Modifier.fillMaxWidth(),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        singleLine = true
+                        label = { Text("نرخ اضافه‌کاری ساعتی") },
+                        modifier = Modifier.fillMaxWidth()
                     )
                 }
-
-                item {
-                    Text(
-                        "این نرخ فقط برای همین روز ذخیره می‌شود و تغییر نرخ روزهای قبل را عوض نمی‌کند.",
-                        color = GrayText,
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                }
-
                 item {
                     OutlinedTextField(
                         note, { note = it },
                         label = { Text("توضیحات") },
-                        modifier = Modifier.fillMaxWidth(),
-                        minLines = 2
+                        modifier = Modifier.fillMaxWidth()
                     )
                 }
-
                 if (error.isNotBlank()) {
                     item { Text(error, color = Red) }
                 }
@@ -1101,39 +502,36 @@ private fun AddWorkEntryDialog(
                     val em = extraMinutes.toEnglishDigits().toIntOrNull()
                     val hourly = rate.toEnglishDigits().toLongOrNull()
 
-                    val dateValid = Regex(
+                    val validDate = Regex(
                         "^14\\d{2}/(0[1-9]|1[0-2])/(0[1-9]|[12]\\d|3[01])$"
                     ).matches(d)
 
                     when {
-                        !dateValid ->
-                            error = "تاریخ را به شکل ۱۴۰۵/۰۹/۱۳ وارد کنید."
-
-                        rh == null || rm == null || eh == null || em == null || hourly == null ->
-                            error = "مقادیر ساعت، دقیقه و نرخ را صحیح وارد کنید."
-
-                        rh < 0 || rm !in 0..59 || eh < 0 || em !in 0..59 || hourly < 0 ->
-                            error = "مقادیر منفی یا دقیقه بیشتر از ۵۹ مجاز نیست."
-
+                        !validDate ->
+                            error = "تاریخ را صحیح وارد کنید."
+                        rh == null || rm == null || eh == null ||
+                            em == null || hourly == null ->
+                            error = "مقادیر ساعت، دقیقه و نرخ صحیح نیست."
+                        rh < 0 || rm !in 0..59 || eh < 0 ||
+                            em !in 0..59 || hourly < 0 ->
+                            error = "مقادیر نامعتبر است."
                         rh * 60 + rm > 480 ->
-                            error = "ساعات کار عادی نمی‌تواند از ۸ ساعت بیشتر باشد."
-
+                            error = "کار عادی بیشتر از ۸ ساعت مجاز نیست."
                         else -> {
-                            val normalTotalMinutes = rh * 60 + rm
-                            val overtimeTotalMinutes = eh * 60 + em
-                            val normalAmount = worker.dailyWage * normalTotalMinutes / 480L
-                            val overtimeAmount = hourly * overtimeTotalMinutes / 60L
-
+                            val normal = rh * 60 + rm
+                            val extra = eh * 60 + em
                             onSave(
                                 WorkEntry(
                                     workerId = worker.id,
                                     dateJalali = d,
-                                    regularMinutes = normalTotalMinutes,
-                                    overtimeMinutes = overtimeTotalMinutes,
+                                    regularMinutes = normal,
+                                    overtimeMinutes = extra,
                                     dailyWageSnapshot = worker.dailyWage,
                                     overtimeHourlyRateSnapshot = hourly,
-                                    regularAmount = normalAmount,
-                                    overtimeAmount = overtimeAmount,
+                                    regularAmount =
+                                        worker.dailyWage * normal / 480L,
+                                    overtimeAmount =
+                                        hourly * extra / 60L,
                                     note = note.trim()
                                 )
                             )
@@ -1156,25 +554,28 @@ private fun PaymentHistoryDialog(
     dao: AppDao,
     onDismiss: () -> Unit
 ) {
-    val payments by dao.observePayments(workerId).collectAsStateWithLifecycle(initialValue = emptyList())
+    val payments by dao.observePayments(workerId)
+        .collectAsStateWithLifecycle(initialValue = emptyList())
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("سوابق پرداخت", fontWeight = FontWeight.Bold) },
+        title = { Text("سوابق پرداخت") },
         text = {
             if (payments.isEmpty()) {
-                Text("پرداختی برای این کارگر ثبت نشده است.")
+                Text("پرداختی ثبت نشده است.")
             } else {
                 LazyColumn(
                     Modifier.heightIn(max = 360.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     items(payments, key = { it.id }) { p ->
-                        Card(colors = CardDefaults.cardColors(containerColor = Background)) {
-                            Column(
-                                Modifier.fillMaxWidth().padding(10.dp)
-                            ) {
-                                Text(p.dateJalali, fontWeight = FontWeight.Bold, color = Navy)
+                        Card(
+                            colors = CardDefaults.cardColors(
+                                containerColor = Background
+                            )
+                        ) {
+                            Column(Modifier.padding(10.dp)) {
+                                Text(p.dateJalali, fontWeight = FontWeight.Bold)
                                 Text("مبلغ: ${money(p.amount)} تومان")
                                 Text("روش پرداخت: ${p.method}")
                                 if (p.trackingCode.isNotBlank()) {
@@ -1201,51 +602,91 @@ private fun AboutDialog(onDismiss: () -> Unit) {
         onDismissRequest = onDismiss,
         icon = {
             Image(
-                painter = painterResource(id = R.drawable.karfarma_logo),
+                painter = painterResource(R.drawable.karfarma_logo),
                 contentDescription = "لوگوی کارفرما",
-                modifier = Modifier.size(76.dp),
-                contentScale = ContentScale.Fit
+                modifier = Modifier.size(76.dp)
             )
         },
-        title = {
-            Text(
-                "درباره کارفرما MBI",
-                color = Navy,
-                fontWeight = FontWeight.Bold
-            )
-        },
+        title = { Text("درباره کارفرما MBI") },
         text = {
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+                Text("سامانه مدیریت کارگران", color = Purple)
                 Text(
-                    "سامانه مدیریت کارگران",
-                    color = Purple,
-                    fontWeight = FontWeight.SemiBold
-                )
-                Text(
-                    "ابزاری برای ثبت کارکرد روزانه، مدیریت اطلاعات کارگران، محاسبه دستمزد و پیگیری پرداخت‌ها.",
-                    color = Navy
+                    "ابزاری برای ثبت کارکرد روزانه، مدیریت اطلاعات کارگران، محاسبه دستمزد و پیگیری پرداخت‌ها."
                 )
                 HorizontalDivider()
+                Text("© @Izadimbi", fontWeight = FontWeight.Bold)
+                Text("تمام حقوق محفوظ است.")
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text("بستن") }
+        }
+    )
+}
+
+@Composable
+private fun SettingsDialog(
+    themeMode: String,
+    accentColor: String,
+    onThemeModeChange: (String) -> Unit,
+    onAccentColorChange: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("تنظیمات برنامه", fontWeight = FontWeight.Bold) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("حالت نمایش", fontWeight = FontWeight.Bold)
+
+                listOf(
+                    "SYSTEM" to "مطابق تنظیمات گوشی",
+                    "LIGHT" to "حالت روز",
+                    "DARK" to "حالت شب"
+                ).forEach { (value, label) ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(
+                            selected = themeMode == value,
+                            onClick = { onThemeModeChange(value) }
+                        )
+                        Text(label)
+                    }
+                }
+
+                HorizontalDivider()
+
+                Text("رنگ اصلی برنامه", fontWeight = FontWeight.Bold)
+
+                listOf(
+                    "PURPLE" to "بنفش",
+                    "BLUE" to "آبی",
+                    "GREEN" to "سبز",
+                    "TEAL" to "فیروزه‌ای",
+                    "BURGUNDY" to "زرشکی"
+                ).forEach { (value, label) ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        RadioButton(
+                            selected = accentColor == value,
+                            onClick = { onAccentColorChange(value) }
+                        )
+                        Text(label)
+                    }
+                }
+
                 Text(
-                    "© @Izadimbi",
+                    "انتخاب‌ها به صورت خودکار ذخیره می‌شوند.",
                     color = GrayText,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    "تمام حقوق محفوظ است.",
-                    color = GrayText,
-                    style = MaterialTheme.typography.labelSmall
+                    style = MaterialTheme.typography.bodySmall
                 )
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text("بستن")
-            }
+            TextButton(onClick = onDismiss) { Text("بستن") }
         }
     )
 }
