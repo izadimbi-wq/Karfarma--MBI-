@@ -713,8 +713,8 @@ private fun createLocalBackup(context: Context): File {
     val backupDir = File(context.filesDir, "karfarma_backups").apply { mkdirs() }
     val stamp = java.text.SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(java.util.Date())
     val target = File(backupDir, "Karfarma_MBI_$stamp.zip")
-    AppDatabase.get(context).openHelper.writableDatabase
-        .query("PRAGMA wal_checkpoint(FULL)").use { }
+    val roomDb = AppDatabase.get(context).openHelper.writableDatabase
+    roomDb.query("PRAGMA wal_checkpoint(FULL)").use { }
     ZipOutputStream(FileOutputStream(target)).use { zip ->
         fun addFile(file: File, entryName: String) {
             if (!file.exists() || !file.isFile) return
@@ -722,10 +722,34 @@ private fun createLocalBackup(context: Context): File {
             file.inputStream().use { input -> input.copyTo(zip) }
             zip.closeEntry()
         }
+        var attachmentIndex = 0
+        fun addUri(uriText: String, folder: String) {
+            if (uriText.isBlank()) return
+            val uri = Uri.parse(uriText)
+            val input = context.contentResolver.openInputStream(uri)
+                ?: throw IllegalStateException("یکی از فایل‌های پیوست قابل خواندن نیست: $uriText")
+            attachmentIndex++
+            zip.putNextEntry(ZipEntry("$folder/attachment_$attachmentIndex"))
+            input.use { it.copyTo(zip) }
+            zip.closeEntry()
+        }
         addFile(database, "database/karfarma_mbi.db")
         addFile(File(database.path + "-wal"), "database/karfarma_mbi.db-wal")
         addFile(File(database.path + "-shm"), "database/karfarma_mbi.db-shm")
         addFile(File(context.applicationInfo.dataDir, "shared_prefs/karfarma_settings.xml"), "settings/karfarma_settings.xml")
+        val attachmentQueries = listOf(
+            "SELECT photoUri FROM workers WHERE photoUri != ''",
+            "SELECT uri FROM worker_documents WHERE uri != ''",
+            "SELECT receiptUri FROM payments WHERE receiptUri != ''"
+        )
+        attachmentQueries.forEachIndexed { index, sql ->
+            roomDb.query(sql).use { cursor ->
+                while (cursor.moveToNext()) addUri(cursor.getString(0), "attachments/type_$index")
+            }
+        }
+        val logoUri = context.getSharedPreferences("karfarma_settings", Context.MODE_PRIVATE)
+            .getString("workshop_logo_uri", "") ?: ""
+        if (logoUri.isNotBlank()) addUri(logoUri, "attachments/workshop_logo")
     }
     if (target.length() <= 0L) {
         target.delete()
