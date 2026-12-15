@@ -58,6 +58,8 @@ jobs:
           cp "$OVERRIDE_DIR/data/AppDatabase.kt" \
             /tmp/karfarma-overrides/data/AppDatabase.kt
 
+          cp app/build.gradle.kts /tmp/karfarma-overrides/app-build.gradle.kts
+
       - name: Extract source
         shell: bash
         run: |
@@ -86,6 +88,8 @@ jobs:
 
           cp /tmp/karfarma-overrides/data/AppDatabase.kt \
             app/src/main/java/com/izadimbi/karfarma/data/AppDatabase.kt
+
+          cp /tmp/karfarma-overrides/app-build.gradle.kts app/build.gradle.kts
 
       - name: Install branding
         shell: bash
