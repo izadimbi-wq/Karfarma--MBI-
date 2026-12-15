@@ -1023,6 +1023,9 @@ private fun WorkerDetailsDialog(
     }
 
     var showEditWorker by remember { mutableStateOf(false) }
+    var editingEntry by remember { mutableStateOf<WorkEntry?>(null) }
+    var editingPayment by remember { mutableStateOf<Payment?>(null) }
+    var editingAdvance by remember { mutableStateOf<WorkerAdvance?>(null) }
     var showWorkEntry by remember { mutableStateOf(false) }
     var showPayments by remember { mutableStateOf(false) }
     var showAdvance by remember { mutableStateOf(false) }
@@ -1093,7 +1096,7 @@ private fun WorkerDetailsDialog(
                     onClick = { showWorkEntry = true },
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("ثبت کارکرد روزانه")
+                    Text(if (initialEntry == null) "ثبت کارکرد روزانه" else "ویرایش کارکرد ثبت‌شده")
                 }
 
                 OutlinedButton(
@@ -1114,6 +1117,7 @@ private fun WorkerDetailsDialog(
                         Text("${advance.dateJalali} | ${money(advance.amount)} تومان" +
                             if (advance.dueDateJalali.isNotBlank()) " | تسویه تا ${advance.dueDateJalali}" else "")
                         if (advance.note.isNotBlank()) Text("توضیح: ${advance.note}")
+                        TextButton(onClick = { editingAdvance = advance }) { Text("ویرایش مساعده") }
                     }
                 }
 
@@ -1179,10 +1183,49 @@ private fun WorkerDetailsDialog(
         )
     }
 
+    editingEntry?.let { entry ->
+        AddWorkEntryDialog(
+            worker = worker,
+            initialEntry = entry,
+            onDismiss = { editingEntry = null },
+            onSave = { updated ->
+                scope.launch { dao.updateWorkEntry(updated) }
+                editingEntry = null
+            }
+        )
+    }
+
+    editingPayment?.let { payment ->
+        AddPaymentDialog(
+            worker = worker,
+            initialPayment = payment,
+            onDismiss = { editingPayment = null },
+            onSave = { updated ->
+                scope.launch { dao.updatePayment(updated) }
+                editingPayment = null
+            }
+        )
+    }
+
+    editingAdvance?.let { advance ->
+        AddAdvanceDialog(
+            worker = worker,
+            initialAdvance = advance,
+            onDismiss = { editingAdvance = null },
+            onSave = { updated ->
+                scope.launch { dao.updateAdvance(updated) }
+                editingAdvance = null
+            }
+        )
+    }
+
     if (showPayments) {
-        PaymentHistoryDialog(worker.id, dao) {
-            showPayments = false
-        }
+        PaymentHistoryDialog(
+            workerId = worker.id,
+            dao = dao,
+            onEdit = { editingPayment = it },
+            onDismiss = { showPayments = false }
+        )
     }
 
     if (showMedia) {
@@ -1455,21 +1498,22 @@ private fun PersianDatePickerDialog(
 private fun AddPaymentDialog(
     worker: Worker,
     onDismiss: () -> Unit,
-    onSave: (Payment) -> Unit
+    onSave: (Payment) -> Unit,
+    initialPayment: Payment? = null
 ) {
-    var date by remember { mutableStateOf(todayJalali()) }
+    var date by remember(initialPayment?.id) { mutableStateOf(initialPayment?.dateJalali ?: todayJalali()) }
     var showDatePicker by remember { mutableStateOf(false) }
 
-    var amount by remember { mutableStateOf("") }
-    var method by remember { mutableStateOf("انتقال بانکی") }
-    var tracking by remember { mutableStateOf("") }
-    var note by remember { mutableStateOf("") }
+    var amount by remember(initialPayment?.id) { mutableStateOf(initialPayment?.amount?.toString() ?: "") }
+    var method by remember(initialPayment?.id) { mutableStateOf(initialPayment?.method ?: "انتقال بانکی") }
+    var tracking by remember(initialPayment?.id) { mutableStateOf(initialPayment?.trackingCode ?: "") }
+    var note by remember(initialPayment?.id) { mutableStateOf(initialPayment?.note ?: "") }
     var error by remember { mutableStateOf("") }
 
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
-            Text("ثبت پرداخت")
+            Text(if (initialPayment == null) "ثبت پرداخت" else "ویرایش پرداخت")
         },
         text = {
             LazyColumn(
@@ -1587,19 +1631,21 @@ private fun AddPaymentDialog(
                         else -> {
                             onSave(
                                 Payment(
+                                    id = initialPayment?.id ?: 0L,
                                     workerId = worker.id,
                                     dateJalali = d,
                                     amount = a,
                                     method = method,
                                     trackingCode = tracking.trim(),
-                                    note = note.trim()
+                                    note = note.trim(),
+                                    createdAt = initialEntry?.createdAt ?: System.currentTimeMillis()
                                 )
                             )
                         }
                     }
                 }
             ) {
-                Text("ثبت پرداخت")
+                Text(if (initialPayment == null) "ثبت پرداخت" else "ذخیره تغییرات")
             }
         },
         dismissButton = {
@@ -1797,21 +1843,22 @@ private fun SettingsDialog(
 private fun AddWorkEntryDialog(
     worker: Worker,
     onDismiss: () -> Unit,
-    onSave: (WorkEntry) -> Unit
+    onSave: (WorkEntry) -> Unit,
+    initialEntry: WorkEntry? = null
 ) {
-    var date by remember { mutableStateOf(todayJalali()) }
+    var date by remember(initialEntry?.id) { mutableStateOf(initialEntry?.dateJalali ?: todayJalali()) }
     var showDatePicker by remember { mutableStateOf(false) }
 
-    var regularHours by remember { mutableStateOf("8") }
-    var regularMinutes by remember { mutableStateOf("0") }
-    var extraHours by remember { mutableStateOf("0") }
-    var extraMinutes by remember { mutableStateOf("0") }
+    var regularHours by remember(initialEntry?.id) { mutableStateOf(((initialEntry?.regularMinutes ?: 480) / 60).toString()) }
+    var regularMinutes by remember(initialEntry?.id) { mutableStateOf(((initialEntry?.regularMinutes ?: 480) % 60).toString()) }
+    var extraHours by remember(initialEntry?.id) { mutableStateOf(((initialEntry?.overtimeMinutes ?: 0) / 60).toString()) }
+    var extraMinutes by remember(initialEntry?.id) { mutableStateOf(((initialEntry?.overtimeMinutes ?: 0) % 60).toString()) }
 
-    var rate by remember {
-        mutableStateOf(worker.defaultOvertimeHourlyRate.toString())
+    var rate by remember(initialEntry?.id) {
+        mutableStateOf((initialEntry?.overtimeHourlyRateSnapshot ?: worker.defaultOvertimeHourlyRate).toString())
     }
 
-    var note by remember { mutableStateOf("") }
+    var note by remember(initialEntry?.id) { mutableStateOf(initialEntry?.note ?: "") }
     var error by remember { mutableStateOf("") }
 
     AlertDialog(
@@ -1966,6 +2013,7 @@ private fun AddWorkEntryDialog(
 
                             onSave(
                                 WorkEntry(
+                                    id = initialEntry?.id ?: 0L,
                                     workerId = worker.id,
                                     dateJalali = d,
                                     regularMinutes = normal,
@@ -1976,14 +2024,15 @@ private fun AddWorkEntryDialog(
                                         worker.dailyWage * normal / 480L,
                                     overtimeAmount =
                                         hourly * extra / 60L,
-                                    note = note.trim()
+                                    note = note.trim(),
+                                    createdAt = initialPayment?.createdAt ?: System.currentTimeMillis()
                                 )
                             )
                         }
                     }
                 }
             ) {
-                Text("ذخیره کارکرد")
+                Text(if (initialEntry == null) "ذخیره کارکرد" else "ذخیره تغییرات")
             }
         },
         dismissButton = {
@@ -2143,17 +2192,18 @@ private fun WorkerMediaDialog(
 private fun AddAdvanceDialog(
     worker: Worker,
     onDismiss: () -> Unit,
-    onSave: (WorkerAdvance) -> Unit
+    onSave: (WorkerAdvance) -> Unit,
+    initialAdvance: WorkerAdvance? = null
 ) {
-    var date by remember { mutableStateOf(todayJalali()) }
-    var amount by remember { mutableStateOf("") }
-    var dueDate by remember { mutableStateOf("") }
-    var note by remember { mutableStateOf("") }
+    var date by remember(initialAdvance?.id) { mutableStateOf(initialAdvance?.dateJalali ?: todayJalali()) }
+    var amount by remember(initialAdvance?.id) { mutableStateOf(initialAdvance?.amount?.toString() ?: "") }
+    var dueDate by remember(initialAdvance?.id) { mutableStateOf(initialAdvance?.dueDateJalali ?: "") }
+    var note by remember(initialAdvance?.id) { mutableStateOf(initialAdvance?.note ?: "") }
     var error by remember { mutableStateOf("") }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("ثبت مساعده کارگر") },
+        title = { Text(if (initialAdvance == null) "ثبت مساعده کارگر" else "ویرایش مساعده") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("${worker.firstName} ${worker.lastName}")
@@ -2196,15 +2246,17 @@ private fun AddAdvanceDialog(
                         error = "مهلت تسویه را صحیح وارد کنید."
                     else -> onSave(
                         WorkerAdvance(
+                            id = initialAdvance?.id ?: 0L,
                             workerId = worker.id,
                             dateJalali = normalizedDate,
                             amount = value,
                             dueDateJalali = normalizedDueDate,
-                            note = note.trim()
+                            note = note.trim(),
+                            createdAt = initialAdvance?.createdAt ?: System.currentTimeMillis()
                         )
                     )
                 }
-            }) { Text("ثبت مساعده") }
+            }) { Text(if (initialAdvance == null) "ثبت مساعده" else "ذخیره تغییرات") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("انصراف") } }
     )
@@ -2214,6 +2266,7 @@ private fun AddAdvanceDialog(
 private fun PaymentHistoryDialog(
     workerId: Long,
     dao: AppDao,
+    onEdit: (Payment) -> Unit,
     onDismiss: () -> Unit
 ) {
     val payments by dao.observePayments(workerId)
