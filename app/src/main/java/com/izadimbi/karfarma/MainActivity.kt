@@ -1508,6 +1508,16 @@ private fun AddPaymentDialog(
     var method by remember(initialPayment?.id) { mutableStateOf(initialPayment?.method ?: "انتقال بانکی") }
     var tracking by remember(initialPayment?.id) { mutableStateOf(initialPayment?.trackingCode ?: "") }
     var note by remember(initialPayment?.id) { mutableStateOf(initialPayment?.note ?: "") }
+    var receiptUri by remember(initialPayment?.id) { mutableStateOf(initialPayment?.receiptUri ?: "") }
+    val context = LocalContext.current
+    val receiptPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            try {
+                context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            } catch (_: Exception) { }
+            receiptUri = uri.toString()
+        }
+    }
     var error by remember { mutableStateOf("") }
 
     AlertDialog(
@@ -1592,6 +1602,25 @@ private fun AddPaymentDialog(
                 }
 
                 item {
+                    Text("تصویر رسید واریز", fontWeight = FontWeight.Bold)
+                    OutlinedButton(
+                        onClick = { receiptPicker.launch(arrayOf("image/*")) },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(if (receiptUri.isBlank()) "انتخاب تصویر رسید از گوشی" else "تغییر تصویر رسید")
+                    }
+                    if (receiptUri.isNotBlank()) {
+                        AsyncImage(
+                            model = Uri.parse(receiptUri),
+                            contentDescription = "تصویر رسید واریز",
+                            modifier = Modifier.fillMaxWidth().heightIn(max = 190.dp),
+                            contentScale = ContentScale.Fit
+                        )
+                        TextButton(onClick = { receiptUri = "" }) { Text("حذف تصویر رسید") }
+                    }
+                }
+
+                item {
                     OutlinedTextField(
                         value = note,
                         onValueChange = { note = it },
@@ -1638,7 +1667,8 @@ private fun AddPaymentDialog(
                                     method = method,
                                     trackingCode = tracking.trim(),
                                     note = note.trim(),
-                                    createdAt = initialEntry?.createdAt ?: System.currentTimeMillis()
+                                    createdAt = initialPayment?.createdAt ?: System.currentTimeMillis(),
+                                    receiptUri = receiptUri
                                 )
                             )
                         }
@@ -2305,6 +2335,15 @@ private fun PaymentHistoryDialog(
 
                                 if (p.note.isNotBlank()) {
                                     Text("توضیحات: ${p.note}")
+                                }
+                                if (p.receiptUri.isNotBlank()) {
+                                    Text("تصویر رسید واریز", color = Purple, fontWeight = FontWeight.Bold)
+                                    AsyncImage(
+                                        model = Uri.parse(p.receiptUri),
+                                        contentDescription = "تصویر رسید پرداخت",
+                                        modifier = Modifier.fillMaxWidth().heightIn(max = 210.dp),
+                                        contentScale = ContentScale.Fit
+                                    )
                                 }
                             }
                         }
