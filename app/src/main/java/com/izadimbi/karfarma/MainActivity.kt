@@ -17,6 +17,8 @@ import androidx.compose.ui.platform.LocalContext
 import coil.compose.AsyncImage
 import java.io.File
 import java.io.FileOutputStream
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -705,6 +707,60 @@ private fun KarfarmaTheme(
     }
 }
 
+
+private fun createLocalBackup(context: Context): File {
+    val database = context.getDatabasePath("karfarma_mbi.db")
+    val backupDir = File(context.filesDir, "karfarma_backups").apply { mkdirs() }
+    val stamp = java.text.SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(java.util.Date())
+    val target = File(backupDir, "Karfarma_MBI_$stamp.zip")
+    AppDatabase.get(context).openHelper.writableDatabase
+        .query("PRAGMA wal_checkpoint(FULL)").use { }
+    ZipOutputStream(FileOutputStream(target)).use { zip ->
+        fun addFile(file: File, entryName: String) {
+            if (!file.exists() || !file.isFile) return
+            zip.putNextEntry(ZipEntry(entryName))
+            file.inputStream().use { input -> input.copyTo(zip) }
+            zip.closeEntry()
+        }
+        addFile(database, "database/karfarma_mbi.db")
+        addFile(File(database.path + "-wal"), "database/karfarma_mbi.db-wal")
+        addFile(File(database.path + "-shm"), "database/karfarma_mbi.db-shm")
+        addFile(File(context.applicationInfo.dataDir, "shared_prefs/karfarma_settings.xml"), "settings/karfarma_settings.xml")
+    }
+    if (target.length() <= 0L) {
+        target.delete()
+        throw IllegalStateException("فایل پشتیبان خالی ایجاد شد.")
+    }
+    return target
+}
+
+@Composable
+private fun MandatoryBackupScreen(
+    busy: Boolean,
+    error: String,
+    onCreateBackup: () -> Unit
+) {
+    Surface(Modifier.fillMaxSize(), color = Background) {
+        Column(
+            Modifier.fillMaxSize().padding(24.dp),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text("تهیه نسخه پشتیبان الزامی است", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = Navy)
+            Spacer(Modifier.height(12.dp))
+            Text("برای ورود به برنامه، ابتدا باید اولین نسخه پشتیبان با موفقیت ذخیره شود. این نسخه روی حافظه داخلی گوشی نگهداری خواهد شد.", color = GrayText)
+            if (error.isNotBlank()) {
+                Spacer(Modifier.height(12.dp))
+                Text(error, color = Red)
+            }
+            Spacer(Modifier.height(20.dp))
+            Button(onClick = onCreateBackup, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
+                Text(if (busy) "در حال تهیه نسخه پشتیبان..." else "تهیه اولین نسخه پشتیبان")
+            }
+        }
+    }
+}
+
 class MainActivity : ComponentActivity() {
     private val dao by lazy { AppDatabase.get(this).dao() }
 
@@ -729,6 +785,9 @@ class MainActivity : ComponentActivity() {
             var workshopLogoUri by remember {
                 mutableStateOf(prefs.getString("workshop_logo_uri", "") ?: "")
             }
+            var backupReady by remember { mutableStateOf(prefs.getBoolean("first_backup_completed", false)) }
+            var backupBusy by remember { mutableStateOf(false) }
+            var backupError by remember { mutableStateOf("") }
 
             KarfarmaTheme(
                 themeMode = themeMode,
@@ -738,7 +797,33 @@ class MainActivity : ComponentActivity() {
                     Modifier.fillMaxSize(),
                     color = Background
                 ) {
-                    HomeScreen(
+                    if (!backupReady) {
+                        MandatoryBackupScreen(
+                            busy = backupBusy,
+                            error = backupError,
+                            onCreateBackup = {
+                                if (!backupBusy) {
+                                    backupBusy = true
+                                    backupError = ""
+                                    lifecycleScope.launch {
+                                        try {
+                                            val file = createLocalBackup(this@MainActivity)
+                                            prefs.edit()
+                                                .putBoolean("first_backup_completed", true)
+                                                .putString("last_backup_file", file.absolutePath)
+                                                .putLong("last_backup_time", System.currentTimeMillis())
+                                                .apply()
+                                            backupReady = true
+                                        } catch (e: Exception) {
+                                            backupError = "تهیه نسخه پشتیبان ناموفق بود: ${e.message ?: "خطای نامشخص"}"
+                                        } finally {
+                                            backupBusy = false
+                                        }
+                                    }
+                                }
+                            }
+                        )
+                    } else HomeScreen(
                         dao = dao,
                         themeMode = themeMode,
                         accentColor = accentColor,
