@@ -1,6 +1,15 @@
 package com.izadimbi.karfarma
 
 import android.os.Bundle
+import android.content.Intent
+import android.net.Uri
+import android.graphics.Bitmap
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalContext
+import coil.compose.AsyncImage
+import java.io.File
+import java.io.FileOutputStream
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -335,19 +344,28 @@ private fun HomeScreen(
                                 .padding(15.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Box(
-                                Modifier
-                                    .size(48.dp)
-                                    .clip(CircleShape)
-                                    .background(SoftPurple),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    worker.firstName.take(1),
-                                    color = Purple,
-                                    fontWeight = FontWeight.Bold,
-                                    style = MaterialTheme.typography.titleLarge
+                            if (worker.photoUri.isNotBlank()) {
+                                AsyncImage(
+                                    model = worker.photoUri,
+                                    contentDescription = "عکس ${worker.firstName}",
+                                    modifier = Modifier.size(52.dp).clip(CircleShape),
+                                    contentScale = ContentScale.Crop
                                 )
+                            } else {
+                                Box(
+                                    Modifier
+                                        .size(48.dp)
+                                        .clip(CircleShape)
+                                        .background(SoftPurple),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        worker.firstName.take(1),
+                                        color = Purple,
+                                        fontWeight = FontWeight.Bold,
+                                        style = MaterialTheme.typography.titleLarge
+                                    )
+                                }
                             }
 
                             Spacer(Modifier.width(12.dp))
@@ -784,6 +802,7 @@ private fun WorkerDetailsDialog(
     var showWorkEntry by remember { mutableStateOf(false) }
     var showPayments by remember { mutableStateOf(false) }
     var showAdvance by remember { mutableStateOf(false) }
+    var showMedia by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
     AlertDialog(
@@ -825,6 +844,13 @@ private fun WorkerDetailsDialog(
                 )
 
                 HorizontalDivider()
+
+                OutlinedButton(
+                    onClick = { showMedia = true },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("عکس و مدارک پرونده کارگر")
+                }
 
                 Button(
                     onClick = { showWorkEntry = true },
@@ -909,6 +935,14 @@ private fun WorkerDetailsDialog(
         PaymentHistoryDialog(worker.id, dao) {
             showPayments = false
         }
+    }
+
+    if (showMedia) {
+        WorkerMediaDialog(
+            worker = worker,
+            dao = dao,
+            onDismiss = { showMedia = false }
+        )
     }
 
     if (showAdvance) {
@@ -1657,6 +1691,138 @@ private fun AddWorkEntryDialog(
             }
         )
     }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun WorkerMediaDialog(
+    worker: Worker,
+    dao: AppDao,
+    onDismiss: () -> Unit
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val documents by dao.observeWorkerDocuments(worker.id)
+        .collectAsStateWithLifecycle(initialValue = emptyList())
+
+    val photoPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            try {
+                context.contentResolver.takePersistableUriPermission(
+                    uri, Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            } catch (_: Exception) { }
+            scope.launch {
+                dao.updateWorker(worker.copy(photoUri = uri.toString()))
+            }
+        }
+    }
+
+    val camera = rememberLauncherForActivityResult(
+        ActivityResultContracts.TakePicturePreview()
+    ) { bitmap: Bitmap? ->
+        if (bitmap != null) {
+            val file = File(context.filesDir, "worker_${worker.id}_${System.currentTimeMillis()}.jpg")
+            FileOutputStream(file).use { output ->
+                bitmap.compress(Bitmap.CompressFormat.JPEG, 90, output)
+            }
+            scope.launch {
+                dao.updateWorker(worker.copy(photoUri = Uri.fromFile(file).toString()))
+            }
+        }
+    }
+
+    val documentPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            try {
+                context.contentResolver.takePersistableUriPermission(
+                    uri, Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            } catch (_: Exception) { }
+            scope.launch {
+                dao.insertWorkerDocument(
+                    WorkerDocument(
+                        workerId = worker.id,
+                        title = "مدرک پرونده",
+                        uri = uri.toString()
+                    )
+                )
+            }
+        }
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("عکس و مدارک کارگر") },
+        text = {
+            LazyColumn(
+                modifier = Modifier.heightIn(max = 480.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                item {
+                    if (worker.photoUri.isNotBlank()) {
+                        AsyncImage(
+                            model = worker.photoUri,
+                            contentDescription = "تصویر پروفایل",
+                            modifier = Modifier.fillMaxWidth().height(170.dp)
+                                .clip(RoundedCornerShape(14.dp)),
+                            contentScale = ContentScale.Crop
+                        )
+                    } else {
+                        Text("برای این کارگر هنوز عکسی ثبت نشده است.")
+                    }
+                }
+                item {
+                    Button(
+                        onClick = { photoPicker.launch(arrayOf("image/*")) },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("انتخاب عکس از گوشی") }
+                }
+                item {
+                    OutlinedButton(
+                        onClick = { camera.launch(null) },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("گرفتن عکس با دوربین") }
+                }
+                item {
+                    OutlinedButton(
+                        onClick = { documentPicker.launch(arrayOf("application/pdf", "image/*")) },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("افزودن کارت ملی، شناسنامه یا مدرک") }
+                }
+                item {
+                    Text("مدارک ذخیره‌شده", fontWeight = FontWeight.Bold)
+                }
+                if (documents.isEmpty()) {
+                    item { Text("مدرکی ثبت نشده است.") }
+                } else {
+                    items(documents, key = { it.id }) { document ->
+                        Card(colors = CardDefaults.cardColors(containerColor = Background)) {
+                            Row(
+                                Modifier.fillMaxWidth().padding(10.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(document.title, modifier = Modifier.weight(1f))
+                                TextButton(onClick = {
+                                    val uri = Uri.parse(document.uri)
+                                    val intent = Intent(Intent.ACTION_VIEW).apply {
+                                        setDataAndType(uri, context.contentResolver.getType(uri))
+                                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                    }
+                                    try { context.startActivity(intent) } catch (_: Exception) { }
+                                }) { Text("مشاهده") }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("بستن") } }
+    )
 }
 
 @Composable
