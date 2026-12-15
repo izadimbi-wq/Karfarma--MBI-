@@ -189,6 +189,8 @@ private fun writePersianPdf(context: Context, uri: Uri, title: String, lines: Li
 private fun money(value: Long): String =
     NumberFormat.getNumberInstance(Locale("fa", "IR")).format(value)
 
+private fun pdfMoney(value: Long): String = "\u200E${money(value)}\u200E"
+
 private fun String.toEnglishDigits(): String {
     val fa = "۰۱۲۳۴۵۶۷۸۹"
     val ar = "٠١٢٣٤٥٦٧٨٩"
@@ -1275,10 +1277,10 @@ private fun WorkerDetailsDialog(
                 }
                 add(" ")
                 add("## جمع‌بندی مالی")
-                add("TOTAL|دستمزد: ${money(earned)} تومان")
-                add("TOTAL|پرداخت: ${money(paid)} تومان")
-                add("TOTAL|مساعده: ${money(advanceTotal)} تومان")
-                add("TOTAL|مانده حساب: ${money(earned - paid - advanceTotal)} تومان")
+                add("TOTAL|مجموع دستمزد: ${pdfMoney(earned)} تومان")
+                add("TOTAL|مجموع پرداخت: ${pdfMoney(paid)} تومان")
+                add("TOTAL|مجموع مساعده: ${pdfMoney(advanceTotal)} تومان")
+                add("TOTAL|مانده حساب: ${pdfMoney(earned - paid - advanceTotal)} تومان")
                 add("© @Izadimbi")
             }
             try {
@@ -2181,6 +2183,13 @@ private fun AddWorkEntryDialog(
 
     var regularHours by remember(initialEntry?.id) { mutableStateOf(((initialEntry?.regularMinutes ?: 480) / 60).toString()) }
     var regularMinutes by remember(initialEntry?.id) { mutableStateOf(((initialEntry?.regularMinutes ?: 480) % 60).toString()) }
+    var workType by remember(initialEntry?.id) {
+        mutableStateOf(when (initialEntry?.regularMinutes ?: 480) {
+            480 -> "FULL"
+            240 -> "HALF"
+            else -> "HOURLY"
+        })
+    }
     var extraHours by remember(initialEntry?.id) { mutableStateOf(((initialEntry?.overtimeMinutes ?: 0) / 60).toString()) }
     var extraMinutes by remember(initialEntry?.id) { mutableStateOf(((initialEntry?.overtimeMinutes ?: 0) % 60).toString()) }
 
@@ -2217,6 +2226,33 @@ private fun AddWorkEntryDialog(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text("انتخاب تاریخ از تقویم")
+                    }
+                }
+
+                item {
+                    Text("نوع کارکرد روزانه", fontWeight = FontWeight.Bold)
+                    Column {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            RadioButton(selected = workType == "FULL", onClick = {
+                                workType = "FULL"; regularHours = "8"; regularMinutes = "0"
+                            })
+                            Text("روز کامل (۸ ساعت)")
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            RadioButton(selected = workType == "HALF", onClick = {
+                                workType = "HALF"; regularHours = "4"; regularMinutes = "0"
+                            })
+                            Text("نیم‌روز (۴ ساعت)")
+                        }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            RadioButton(selected = workType == "HOURLY", onClick = {
+                                workType = "HOURLY"
+                                if (regularHours == "8" && regularMinutes == "0" || regularHours == "4" && regularMinutes == "0") {
+                                    regularHours = "1"; regularMinutes = "0"
+                                }
+                            })
+                            Text("کارکرد ساعتی")
+                        }
                     }
                 }
 
@@ -2700,7 +2736,10 @@ private fun ReportsDialog(
                     val earned = we.sumOf { it.regularAmount + it.overtimeAmount }
                     val paid = wp.sumOf { it.amount }
                     val advance = wa.sumOf { it.amount }
-                    add("TOTAL|جمع دوره: دستمزد ${money(earned)} | پرداخت ${money(paid)} | مساعده ${money(advance)} | مانده ${money(earned - paid - advance)} تومان")
+                    add("TOTAL|دستمزد دوره: ${pdfMoney(earned)} تومان")
+                    add("TOTAL|پرداخت دوره: ${pdfMoney(paid)} تومان")
+                    add("TOTAL|مساعده دوره: ${pdfMoney(advance)} تومان")
+                    add("TOTAL|مانده دوره: ${pdfMoney(earned - paid - advance)} تومان")
                 }
                 add("© @Izadimbi")
             }
@@ -2821,7 +2860,10 @@ private fun FinanceOverviewDialog(
                     val earnedInRange = workerEntries.sumOf { it.regularAmount + it.overtimeAmount }
                     val paidInRange = workerPayments.sumOf { it.amount }
                     val advanceInRange = workerAdvances.sumOf { it.amount }
-                    add("TOTAL|جمع دوره: دستمزد ${money(earnedInRange)} | پرداخت ${money(paidInRange)} | مساعده ${money(advanceInRange)} | مانده ${money(earnedInRange - paidInRange - advanceInRange)} تومان")
+                    add("TOTAL|دستمزد دوره: ${pdfMoney(earnedInRange)} تومان")
+                    add("TOTAL|پرداخت دوره: ${pdfMoney(paidInRange)} تومان")
+                    add("TOTAL|مساعده دوره: ${pdfMoney(advanceInRange)} تومان")
+                    add("TOTAL|مانده دوره: ${pdfMoney(earnedInRange - paidInRange - advanceInRange)} تومان")
                 }
                 add("© @Izadimbi")
             }
