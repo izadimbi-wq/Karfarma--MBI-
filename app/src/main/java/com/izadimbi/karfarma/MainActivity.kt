@@ -84,6 +84,380 @@ private fun String.toEnglishDigits(): String {
     }.joinToString("")
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun HomeScreen(
+    dao: AppDao,
+    themeMode: String,
+    accentColor: String,
+    onThemeModeChange: (String) -> Unit,
+    onAccentColorChange: (String) -> Unit,
+    onInsert: (Worker) -> Unit
+) {
+    val workers by dao.observeWorkers()
+        .collectAsStateWithLifecycle(initialValue = emptyList())
+
+    var showAdd by remember { mutableStateOf(false) }
+    var selected by remember { mutableStateOf<Worker?>(null) }
+    var menuExpanded by remember { mutableStateOf(false) }
+    var showAbout by remember { mutableStateOf(false) }
+    var showSettings by remember { mutableStateOf(false) }
+
+    val activeCount = workers.count { it.active }
+
+    Scaffold(
+        containerColor = Background,
+        topBar = {
+            TopAppBar(
+                navigationIcon = {
+                    Box {
+                        IconButton(onClick = { menuExpanded = true }) {
+                            Text(
+                                "☰",
+                                color = Navy,
+                                style = MaterialTheme.typography.headlineSmall
+                            )
+                        }
+
+                        DropdownMenu(
+                            expanded = menuExpanded,
+                            onDismissRequest = { menuExpanded = false }
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text("صفحه اصلی") },
+                                onClick = { menuExpanded = false }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("تنظیمات") },
+                                onClick = {
+                                    menuExpanded = false
+                                    showSettings = true
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("درباره برنامه") },
+                                onClick = {
+                                    menuExpanded = false
+                                    showAbout = true
+                                }
+                            )
+                        }
+                    }
+                },
+                title = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Image(
+                            painter = painterResource(R.drawable.karfarma_logo),
+                            contentDescription = "لوگوی کارفرما",
+                            modifier = Modifier
+                                .size(42.dp)
+                                .clip(RoundedCornerShape(10.dp)),
+                            contentScale = ContentScale.Fit
+                        )
+
+                        Spacer(Modifier.width(10.dp))
+
+                        Column {
+                            Text(
+                                "کارفرما MBI",
+                                color = Navy,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                "سامانه مدیریت کارگران",
+                                color = GrayText,
+                                style = MaterialTheme.typography.labelSmall
+                            )
+                        }
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = Background
+                )
+            )
+        },
+        bottomBar = {
+            Text(
+                "© @Izadimbi",
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 8.dp),
+                color = GrayText,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                style = MaterialTheme.typography.labelSmall
+            )
+        },
+        floatingActionButton = {
+            ExtendedFloatingActionButton(
+                onClick = { showAdd = true },
+                containerColor = Purple,
+                contentColor = White,
+                text = {
+                    Text("افزودن کارگر", fontWeight = FontWeight.Bold)
+                },
+                icon = {
+                    Text("+", fontWeight = FontWeight.Bold)
+                }
+            )
+        }
+    ) { padding ->
+
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            item {
+                Card(
+                    shape = RoundedCornerShape(22.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = Navy
+                    )
+                ) {
+                    Column(
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(22.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            "خوش آمدید",
+                            color = White.copy(alpha = .75f)
+                        )
+                        Text(
+                            "مدیریت هوشمند کارگران",
+                            color = White,
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            "ثبت کارکرد روزانه، اضافه‌کاری شناور و محاسبه خودکار دستمزد",
+                            color = White.copy(alpha = .85f)
+                        )
+                        Text(
+                            "اطلاعات به صورت محلی روی دستگاه ذخیره می‌شود.",
+                            color = White.copy(alpha = .65f),
+                            style = MaterialTheme.typography.labelSmall
+                        )
+                    }
+                }
+            }
+
+            item {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    SummaryCard(
+                        Modifier.weight(1f),
+                        "کل کارگران",
+                        money(workers.size.toLong()),
+                        Purple
+                    )
+
+                    SummaryCard(
+                        Modifier.weight(1f),
+                        "کارگران فعال",
+                        money(activeCount.toLong()),
+                        Green
+                    )
+                }
+            }
+
+            item {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        "فهرست کارگران",
+                        color = Navy,
+                        fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.titleLarge
+                    )
+                    Text(
+                        "برای ثبت کارکرد یا مشاهده سوابق، کارگر را انتخاب کنید.",
+                        color = GrayText,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+            }
+
+            if (workers.isEmpty()) {
+                item {
+                    Card(
+                        colors = CardDefaults.cardColors(
+                            containerColor = White
+                        ),
+                        shape = RoundedCornerShape(18.dp)
+                    ) {
+                        Column(
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(24.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text(
+                                "هنوز کارگری ثبت نشده است",
+                                color = Navy,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            Button(onClick = { showAdd = true }) {
+                                Text("ثبت اولین کارگر")
+                            }
+                        }
+                    }
+                }
+            } else {
+                items(workers, key = { it.id }) { worker ->
+                    Card(
+                        onClick = { selected = worker },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(18.dp),
+                        colors = CardDefaults.cardColors(
+                            containerColor = White
+                        ),
+                        elevation = CardDefaults.cardElevation(2.dp)
+                    ) {
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(15.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                Modifier
+                                    .size(48.dp)
+                                    .clip(CircleShape)
+                                    .background(SoftPurple),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    worker.firstName.take(1),
+                                    color = Purple,
+                                    fontWeight = FontWeight.Bold,
+                                    style = MaterialTheme.typography.titleLarge
+                                )
+                            }
+
+                            Spacer(Modifier.width(12.dp))
+
+                            Column(
+                                Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Text(
+                                    "${worker.firstName} ${worker.lastName}",
+                                    color = Navy,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    "دستمزد روزانه: ${money(worker.dailyWage)} تومان",
+                                    color = GrayText,
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                                Text(
+                                    if (worker.insured) "بیمه‌شده" else "فاقد بیمه",
+                                    color = if (worker.insured) Green else Red,
+                                    style = MaterialTheme.typography.labelSmall
+                                )
+                                Text(
+                                    if (worker.active) "فعال" else "غیرفعال",
+                                    color = if (worker.active) Green else GrayText,
+                                    style = MaterialTheme.typography.labelSmall
+                                )
+                            }
+
+                            Text(
+                                "مشاهده",
+                                color = Purple,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showSettings) {
+        SettingsDialog(
+            themeMode,
+            accentColor,
+            onThemeModeChange,
+            onAccentColorChange
+        ) {
+            showSettings = false
+        }
+    }
+
+    if (showAbout) {
+        AboutDialog {
+            showAbout = false
+        }
+    }
+
+    if (showAdd) {
+        AddWorkerDialog(
+            onDismiss = { showAdd = false },
+            onSave = {
+                onInsert(it)
+                showAdd = false
+            }
+        )
+    }
+
+    selected?.let { worker ->
+        WorkerDetailsDialog(worker, dao) {
+            selected = null
+        }
+    }
+}
+
+@Composable
+private fun SummaryCard(
+    modifier: Modifier,
+    title: String,
+    value: String,
+    accent: Color
+) {
+    Card(
+        modifier = modifier,
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = White
+        )
+    ) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(7.dp)
+        ) {
+            Box(
+                Modifier
+                    .size(8.dp)
+                    .clip(CircleShape)
+                    .background(accent)
+            )
+
+            Text(
+                value,
+                color = Navy,
+                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.headlineSmall
+            )
+
+            Text(
+                title,
+                color = GrayText,
+                style = MaterialTheme.typography.bodySmall
+            )
+        }
+    }
+}
+
 @Composable
 private fun KarfarmaTheme(
     themeMode: String,
